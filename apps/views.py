@@ -5501,7 +5501,7 @@ def order_package_cs_update(request, _id, _cat, _pack, _type):
         package.package_id = _pack
         package.type = _type
         package.quantity = int(request.POST.get('quantity'))
-        package.box_qty = int(request.POST.get('box')) if request.POST.get('box') else 0
+        package.box_qty = int(request.POST.get('box')) if request.POST.get('box') else (selected_package.box if selected_package.box else 0)
         package.box_type = request.POST.get('box_type')
         package.main_cuisine = request.POST.get('main_cuisine')
         package.main_cuisine_price = extra_price_main

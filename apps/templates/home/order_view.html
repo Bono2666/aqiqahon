@@ -694,7 +694,7 @@
                                 <div class="{% if selected_package.quantity > 0 %}col-md-4{% else %}col-md-8{% endif %}">
                                     <div class="shadow-none">
                                         <label class="form-control-label" for="id-package">Paket</label>
-                                        <select class="form-control form-select-sm" name="package" id="id-package" onchange="window.location.href=this.value" required>
+                                        <select class="form-control form-select-sm" name="package" id="id-package" translate="no" onchange="window.location.href=this.value" required>
                                             <option value="">Pilih Paket</option>
                                             {% for item in packages %}
                                             <option value="{% url 'order-view' data.order_id cat item.package_id item.type 'add' %}" {% if item.package_id == pack %}selected{% endif %}>{{ item.package_name }}</option>
@@ -963,7 +963,7 @@
                                 <div class="{% if selected_package.quantity > 0 %}col-md-4{% else %}col-md-8{% endif %}">
                                     <div class="shadow-none">
                                         <label class="form-control-label" for="id-package">Paket</label>
-                                        <select class="form-control form-select-sm" name="package" id="id-package" onchange="window.location.href=this.value" required disabled>
+                                        <select class="form-control form-select-sm" name="package" id="id-package" translate="no" onchange="window.location.href=this.value" required disabled>
                                             <option value="">Pilih Paket</option>
                                             {% for pkg in packages_upd %}
                                             <option value="{% url 'order-view' data.order_id cat pkg.package_id pkg.type crud_det %}" {% if pack == pkg.package_id %}selected{% endif %}>{{ pkg.package_name }}</option>

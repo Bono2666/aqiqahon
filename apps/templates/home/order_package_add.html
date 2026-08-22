@@ -71,7 +71,7 @@
                                 <div class="{% if selected_package.quantity > 0 %}col-md-4{% else %}col-md-8{% endif %}">
                                     <div class="form-group shadow-none mb-0">
                                         <label for="package">Paket</label>
-                                        <select name="package" class="form-control form-select-sm" onchange="window.location.href=this.value">
+                                        <select name="package" class="form-control form-select-sm" translate="no" onchange="window.location.href=this.value">
                                             <option value="">Pilih Paket</option>
                                             {% for package in packages %}"
                                             <option value="{% url 'order-package-add' order_id cat package.package_id package.type 0 %}" {% if package.package_id == pack %}selected{% endif %}>{{ package.package_name }}</option>

@@ -263,6 +263,12 @@
                 <span class="nav-link-text ms-1 {% if 'CASH-IN' not in role and not request.user.is_superuser %}disabled{% endif %}">Uang Masuk</span>
               </a>
             </li>
+            <li class="nav-item {% if segment == 'sales-report' %}active{% endif %} list-unstyled">
+              <a class="nav-link button cursor-pointer {% if 'SALES-REPORT' not in role and not request.user.is_superuser %}disabled{% endif %}" {% if crud != 'add' and crud != 'update' %}href="{% url 'sales-report-index' %}"{% endif %}>
+                <span class="sidenav-mini-icon"><span class="dot"></span></span>
+                <span class="nav-link-text ms-1 {% if 'SALES-REPORT' not in role and not request.user.is_superuser %}disabled{% endif %}">Laporan Penjualan</span>
+              </a>
+            </li>
           </ul>
         </div>
       </li>

@@ -18,8 +18,9 @@ from authentication.decorators import role_required
 from tablib import Dataset
 from django.utils import timezone
 import xlwt
-from django.http import HttpResponse
+from django.http import HttpResponse, QueryDict
 import xlsxwriter
+from xlsxwriter.utility import xl_col_to_name
 from django.db.models import F, Sum, Q, Count, Max, Min
 from django.db.models.functions import Coalesce
 from . import host
@@ -8585,3 +8586,410 @@ def cleanup_pdf(request):
                 errors.append(os.path.basename(filepath))
 
     return JsonResponse({'success': True, 'deleted': deleted, 'errors': errors})
+
+
+# ---------------------------------------------------------------------------
+# Laporan Penjualan (format mengikuti file "PENJUALAN <CABANG> <BULAN>.xlsx")
+# ---------------------------------------------------------------------------
+
+BULAN_FULL_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+# Produk non-kambing dikelompokkan berdasarkan Dashboard paket.
+SALES_REPORT_PRODUCT_GROUPS = [
+    ('nasi_box', 'NASI BOX', 'nasi box'),
+    ('prasmanan', 'PRASMANAN', 'prasmanan'),
+    ('dekorasi', 'DEKORASI', 'dekorasi'),
+    ('lainnya', 'LAINNYA', None),
+]
+
+
+def _sales_report_period(request):
+    """Return (year, month, first_day, last_day) from ?month=YYYY-MM (default: bulan ini)."""
+    today = date.today()
+    year, month = today.year, today.month
+    raw = request.GET.get('month', '').strip()
+    if raw:
+        try:
+            y, m = raw.split('-')[:2]
+            y, m = int(y), int(m)
+            if 1 <= m <= 12 and 2000 <= y <= 2100:
+                year, month = y, m
+        except (ValueError, TypeError):
+            pass
+    first_day = date(year, month, 1)
+    next_month = date(year + (month // 12), (month % 12) + 1, 1)
+    return year, month, first_day, next_month - timedelta(days=1)
+
+
+def _sales_report_areas(request):
+    """Cabang yang dipilih, dibatasi ke cabang milik user."""
+    user_area_ids = AreaUser.objects.filter(
+        user_id=request.user.user_id).values_list('area_id', flat=True)
+    areas = AreaSales.objects.filter(area_id__in=user_area_ids).order_by('area_name')
+    selected = [b for b in request.GET.getlist('branch') if b and b != 'all']
+    if selected:
+        selected_upper = {b.upper() for b in selected}
+        areas = [a for a in areas if a.area_id.upper() in selected_upper]
+    return list(areas)
+
+
+def _sales_report_product_group(package):
+    dashboard_name = (package.dashboard.dashboard_name if package.dashboard else '').lower()
+    for key, _label, keyword in SALES_REPORT_PRODUCT_GROUPS:
+        if keyword and keyword in dashboard_name:
+            return key
+    return 'lainnya'
+
+
+def _sales_report_build_row(order):
+    children = list(order.orderchild_set.all())
+    packages = list(order.orderpackage_set.all())
+    addons = list(order.orderpackageaddon_set.all())
+    cashins = sorted(order.cashin_set.all(), key=lambda c: (c.cashin_date or dt.datetime.min, c.cashin_id))
+
+    first_child = children[0] if children else None
+    child_sex = {'1': 'LK', '2': 'PR'}
+
+    goat_types = {'Betina': [], 'Jantan': []}
+    jumlah_kambing = 0
+    harga_paket = 0
+    biaya_tambahan = 0
+    produk = {key: {'qty': 0, 'total': 0, 'prices': set()} for key, _l, _k in SALES_REPORT_PRODUCT_GROUPS}
+    produk_names = []
+    masakan_utama = []
+    masakan_olahan = []
+    kemasan = []
+
+    def _add_unique(lst, value):
+        if value and value not in lst:
+            lst.append(value)
+
+    for pkg in packages:
+        package = pkg.package
+        qty = pkg.quantity or 0
+        base = (pkg.unit_price or 0) * qty
+        biaya_tambahan += pkg.extra_price or 0
+
+        category_clean = re.sub(r'\s*\([^)]*\)', '', pkg.category.category_name) if pkg.category else ''
+        _add_unique(produk_names, f"{category_clean} - {package.package_name}".strip(' -'))
+
+        if (package.quantity or 0) > 0:
+            # Paket kambing
+            harga_paket += base
+            jumlah_kambing += package.quantity * qty
+            tipe = pkg.type if pkg.type in goat_types else 'Jantan'
+            names = [g.goat_type_name for g in (package.goat_type, package.goat_type2) if g]
+            for name in names or [package.package_name]:
+                _add_unique(goat_types[tipe], name)
+            _add_unique(masakan_utama, pkg.main_cuisine)
+            _add_unique(masakan_olahan, pkg.sub_cuisine)
+            _add_unique(kemasan, pkg.box_type)
+        else:
+            group = produk[_sales_report_product_group(package)]
+            group['qty'] += qty
+            group['total'] += base
+            group['prices'].add(pkg.unit_price or 0)
+
+    for group in produk.values():
+        prices = group.pop('prices')
+        if len(prices) == 1:
+            group['price'] = next(iter(prices))
+        elif group['qty']:
+            group['price'] = round(group['total'] / group['qty'])
+        else:
+            group['price'] = 0
+
+    total_addon = sum((a.total_price or 0) for a in addons)
+    potongan = (order.discount or 0) + (order.promo_nominal or 0)
+    total_produk = harga_paket + sum(g['total'] for g in produk.values())
+    total_biaya = total_produk + biaya_tambahan + total_addon - potongan
+    uang_masuk = sum((c.cashin_amount or 0) for c in cashins)
+
+    keterangan_bayar = []
+    for c in cashins:
+        _add_unique(keterangan_bayar, ' '.join(p for p in [c.cashin_type, (c.bank or '').upper()] if p))
+
+    phone2 = order.customer_phone2 or ''
+    if phone2 == order.customer_phone:
+        phone2 = ''
+
+    return {
+        'order_id': order.order_id,
+        'order_date': order.order_date.date() if order.order_date else None,
+        'father': (first_child.child_father if first_child and first_child.child_father else order.customer_name) or '',
+        'mother': (first_child.child_mother if first_child else '') or '',
+        'child_name': ', '.join(c.child_name for c in children if c.child_name),
+        'child_birth': first_child.child_birth if first_child else None,
+        'child_sex': ', '.join(dict.fromkeys(child_sex.get(c.child_sex, '') for c in children if c.child_sex)),
+        'address': _join_nonempty([order.customer_address, order.customer_district]),
+        'phone': order.customer_phone or '',
+        'phone2': phone2,
+        'delivery_date': order.delivery_date.date() if order.delivery_date else None,
+        'area': (order.customer_city or order.customer_district or '').upper(),
+        'type_betina': ', '.join(goat_types['Betina']),
+        'type_jantan': ', '.join(goat_types['Jantan']),
+        'jumlah_kambing': jumlah_kambing,
+        'harga_paket': harga_paket,
+        'biaya_tambahan': biaya_tambahan,
+        'total_addon': total_addon,
+        'potongan': potongan,
+        'produk': produk,
+        'total_produk': total_produk,
+        'total_biaya': total_biaya,
+        'tanggal_bayar': cashins[0].cashin_date.date() if cashins and cashins[0].cashin_date else None,
+        'uang_masuk': uang_masuk,
+        'keterangan_bayar': ', '.join(keterangan_bayar),
+        'sisa': total_biaya - uang_masuk,
+        'info_source': (order.info_source or '').upper(),
+        'produk_names': ', '.join(produk_names),
+        'masakan_utama': ', '.join(masakan_utama),
+        'masakan_olahan': ', '.join(masakan_olahan),
+        'kemasan': ', '.join(kemasan),
+        'promo': order.promo or '',
+        'promo_nominal': order.promo_nominal or 0,
+        'status': order.order_status or '',
+        'cs': order.cs or '',
+    }
+
+
+def _sales_report_data(areas, first_day, last_day):
+    """Return list of (area, rows) untuk setiap cabang yang dipilih."""
+    area_ids = [a.area_id for a in areas]
+    orders = Order.objects.filter(
+        regional_id__in=area_ids,
+        delivery_date__date__gte=first_day,
+        delivery_date__date__lte=last_day,
+    ).exclude(
+        order_status__in=['PENDING', 'DRAFT', 'BATAL']
+    ).prefetch_related(
+        'orderchild_set',
+        'orderpackage_set__category',
+        'orderpackage_set__package__goat_type',
+        'orderpackage_set__package__goat_type2',
+        'orderpackage_set__package__dashboard',
+        'orderpackageaddon_set',
+        'cashin_set',
+    ).order_by('delivery_date', 'order_date', 'order_id')
+
+    rows_by_area = {a.area_id.upper(): [] for a in areas}
+    for order in orders:
+        key = (order.regional_id or '').upper()
+        if key in rows_by_area:
+            rows_by_area[key].append(_sales_report_build_row(order))
+    return [(a, rows_by_area[a.area_id.upper()]) for a in areas]
+
+
+def _sales_report_summary(rows):
+    return {
+        'orders': len(rows),
+        'kambing': sum(r['jumlah_kambing'] for r in rows),
+        'total_biaya': sum(r['total_biaya'] for r in rows),
+        'uang_masuk': sum(r['uang_masuk'] for r in rows),
+        'sisa': sum(r['sisa'] for r in rows),
+    }
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='SALES-REPORT')
+def sales_report_index(request):
+    year, month, first_day, last_day = _sales_report_period(request)
+    user_area_ids = AreaUser.objects.filter(
+        user_id=request.user.user_id).values_list('area_id', flat=True)
+    all_areas = AreaSales.objects.filter(area_id__in=user_area_ids).order_by('area_name')
+    selected_branches = [b for b in request.GET.getlist('branch') if b and b != 'all']
+
+    summaries = []
+    grand = {'orders': 0, 'kambing': 0, 'total_biaya': 0, 'uang_masuk': 0, 'sisa': 0}
+    for area, rows in _sales_report_data(_sales_report_areas(request), first_day, last_day):
+        summary = _sales_report_summary(rows)
+        summaries.append({'area': area, **summary})
+        for k in grand:
+            grand[k] += summary[k]
+
+    export_query = QueryDict(mutable=True)
+    export_query['month'] = f'{year:04d}-{month:02d}'
+    export_query.setlist('branch', selected_branches)
+
+    context = {
+        'notif': order_notification(request),
+        'segment': 'sales-report',
+        'group_segment': 'accounting',
+        'crud': 'index',
+        'role': Auth.objects.filter(user_id=request.user.user_id).values_list('menu_id', flat=True),
+        'areas': all_areas,
+        'selected_branches': selected_branches,
+        'selected_month': f'{year:04d}-{month:02d}',
+        'period_label': f'{BULAN_FULL_ID[month - 1]} {year}',
+        'summaries': summaries,
+        'grand': grand,
+        'export_query': export_query.urlencode(),
+    }
+    return render(request, 'home/sales_report_index.html', context)
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='SALES-REPORT')
+def sales_report_export_excel(request):
+    year, month, first_day, last_day = _sales_report_period(request)
+    areas = _sales_report_areas(request)
+    data = _sales_report_data(areas, first_day, last_day)
+    period_label = f'{BULAN_FULL_ID[month - 1].upper()} {year}'
+
+    output = io.BytesIO()
+    workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+
+    base = {'font_name': 'Calibri', 'font_size': 10, 'valign': 'vcenter', 'border': 1}
+    fmt = {
+        'title': workbook.add_format({'bold': True, 'font_size': 14}),
+        'subtitle': workbook.add_format({'bold': True, 'font_size': 11}),
+        'header': workbook.add_format({**base, 'bold': True, 'align': 'center', 'text_wrap': True,
+                                       'bg_color': '#FF8C42', 'font_color': '#FFFFFF'}),
+        'total_label': workbook.add_format({**base, 'bold': True, 'align': 'right', 'bg_color': '#FFFF00'}),
+        'total_num': workbook.add_format({**base, 'bold': True, 'num_format': '#,##0', 'bg_color': '#FFFF00'}),
+        'text': workbook.add_format({**base}),
+        'wrap': workbook.add_format({**base, 'text_wrap': True}),
+        'center': workbook.add_format({**base, 'align': 'center'}),
+        'date': workbook.add_format({**base, 'align': 'center', 'num_format': 'dd/mm/yyyy'}),
+        'num': workbook.add_format({**base, 'num_format': '#,##0'}),
+        'phone': workbook.add_format({**base, 'num_format': '@'}),
+    }
+
+    # (judul header, sub-header atau None, lebar, key/getter, format)
+    def p(key, field):
+        return lambda r: r['produk'][key][field]
+
+    columns = [
+        ('NO', None, 5, None, 'center'),
+        ('TANGGAL PESAN', None, 12, 'order_date', 'date'),
+        ('NO. INVOICE', None, 28, 'order_id', 'text'),
+        ('NAMA AYAH/PEMESAN', None, 22, 'father', 'text'),
+        ('NAMA IBU', None, 20, 'mother', 'text'),
+        ('NAMA ANAK', None, 22, 'child_name', 'text'),
+        ('TANGGAL LAHIR', None, 12, 'child_birth', 'date'),
+        ('JENIS KELAMIN', None, 9, 'child_sex', 'center'),
+        ('ALAMAT TINGGAL/KIRIM', None, 40, 'address', 'wrap'),
+        ('NO HP', None, 15, 'phone', 'phone'),
+        ('TELP', None, 15, 'phone2', 'phone'),
+        ('TGL KIRIM', None, 12, 'delivery_date', 'date'),
+        ('AREA', None, 14, 'area', 'text'),
+        ('TYPE', 'BETINA', 12, 'type_betina', 'center'),
+        ('TYPE', 'JANTAN', 12, 'type_jantan', 'center'),
+        ('BANYAK', None, 8, 'jumlah_kambing', 'num'),
+        ('HARGA PAKET AQIQAH', None, 14, 'harga_paket', 'num'),
+        ('BIAYA TAMBAHAN / UPGRADE', None, 13, 'biaya_tambahan', 'num'),
+        ('ADD-ON', None, 12, 'total_addon', 'num'),
+        ('DISCOUNT/ POTONGAN HARGA', None, 13, 'potongan', 'num'),
+    ]
+    for key, label, _kw in SALES_REPORT_PRODUCT_GROUPS:
+        columns.append((label, 'Jumlah', 8, p(key, 'qty'), 'num'))
+        columns.append((label, 'Harga', 11, p(key, 'price'), 'num'))
+    for key, label, _kw in SALES_REPORT_PRODUCT_GROUPS:
+        columns.append(('JUMLAH HARGA', label, 12, p(key, 'total'), 'num'))
+    columns += [
+        ('TOTAL PRODUK', None, 14, 'total_produk', 'num'),
+        ('TOTAL BIAYA (setelah Potongan)', None, 15, 'total_biaya', 'num'),
+        ('UANG MUKA', 'TANGGAL', 12, 'tanggal_bayar', 'date'),
+        ('UANG MUKA', 'JUMLAH', 14, 'uang_masuk', 'num'),
+        ('UANG MUKA', 'Keterangan', 16, 'keterangan_bayar', 'text'),
+        ('SISA PEMBAYARAN', None, 14, 'sisa', 'num'),
+        ('INFORMASI AQIQAH', None, 14, 'info_source', 'text'),
+        ('PRODUK', None, 28, 'produk_names', 'wrap'),
+        ('MASAKAN', 'UTAMA', 14, 'masakan_utama', 'text'),
+        ('MASAKAN', 'OLAHAN', 14, 'masakan_olahan', 'text'),
+        ('KEMASAN', None, 14, 'kemasan', 'text'),
+        ('KET', None, 20, 'promo', 'text'),
+        ('HARGA', None, 12, 'promo_nominal', 'num'),
+        ('STATUS', None, 11, 'status', 'center'),
+        ('CS', None, 14, 'cs', 'text'),
+    ]
+
+    used_names = set()
+    for area, rows in data:
+        sheet_name = re.sub(r'[\[\]:*?/\\]', ' ', area.area_name.upper())[:31] or area.area_id
+        while sheet_name in used_names:
+            sheet_name = sheet_name[:28] + f'_{len(used_names)}'
+        used_names.add(sheet_name)
+        ws = workbook.add_worksheet(sheet_name)
+
+        ws.write(0, 0, f'LAPORAN PENJUALAN CABANG {area.area_name.upper()}', fmt['title'])
+        ws.write(1, 0, f'PERIODE PENGIRIMAN {period_label}', fmt['subtitle'])
+
+        total_row, header_row, first_data_row = 2, 3, 5
+        last_data_row = first_data_row + max(len(rows), 1) - 1
+
+        # Header 2 baris: gabungkan grup yang berurutan dengan judul sama.
+        col = 0
+        while col < len(columns):
+            title, sub = columns[col][0], columns[col][1]
+            if sub is None:
+                ws.merge_range(header_row, col, header_row + 1, col, title, fmt['header'])
+                col += 1
+                continue
+            end = col
+            while end + 1 < len(columns) and columns[end + 1][0] == title and columns[end + 1][1] is not None:
+                end += 1
+            if end > col:
+                ws.merge_range(header_row, col, header_row, end, title, fmt['header'])
+            else:
+                ws.write(header_row, col, title, fmt['header'])
+            for c in range(col, end + 1):
+                ws.write(header_row + 1, c, columns[c][1], fmt['header'])
+            col = end + 1
+        ws.set_row(header_row, 30)
+        ws.set_row(header_row + 1, 18)
+
+        for idx, (_t, _s, width, _g, _f) in enumerate(columns):
+            ws.set_column(idx, idx, width)
+
+        for i, r in enumerate(rows):
+            row = first_data_row + i
+            for c, (_t, _s, _w, getter, f) in enumerate(columns):
+                if getter is None:
+                    ws.write_number(row, c, i + 1, fmt[f])
+                    continue
+                value = getter(r) if callable(getter) else r.get(getter)
+                if f == 'date':
+                    if value:
+                        ws.write_datetime(row, c, dt.datetime.combine(value, dt.time()), fmt[f])
+                    else:
+                        ws.write_blank(row, c, None, fmt[f])
+                elif f == 'num':
+                    ws.write_number(row, c, float(value or 0), fmt[f])
+                else:
+                    ws.write_string(row, c, str(value or ''), fmt[f])
+
+        # Baris TOTAL di atas header (seperti file aslinya)
+        num_cols = [c for c, colspec in enumerate(columns) if colspec[4] == 'num']
+        ws.write(total_row, num_cols[0] - 1, 'TOTAL', fmt['total_label'])
+        for c in num_cols:
+            getter = columns[c][3]
+            total_value = sum(float((getter(r) if callable(getter) else r.get(getter)) or 0) for r in rows)
+            col_letter = xl_col_to_name(c)
+            ws.write_formula(
+                total_row, c,
+                f'=SUM({col_letter}{first_data_row + 1}:{col_letter}{last_data_row + 1})',
+                fmt['total_num'], total_value)
+
+        ws.freeze_panes(first_data_row, 3)
+        if rows:
+            ws.autofilter(header_row + 1, 0, last_data_row, len(columns) - 1)
+
+    if not data:
+        workbook.add_worksheet('KOSONG').write(0, 0, 'Tidak ada cabang yang dipilih.')
+
+    workbook.close()
+    output.seek(0)
+
+    if 0 < len(areas) <= 3:
+        branch_label = '-'.join(a.area_name.upper() for a in areas)
+    else:
+        branch_label = 'SEMUA CABANG'
+    filename = f'PENJUALAN {branch_label} {BULAN_ID[month].upper()} {year}.xlsx'
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response

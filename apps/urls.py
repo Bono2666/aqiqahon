@@ -265,6 +265,8 @@ urlpatterns = [
     path('cashin/remove-evidence/<int:_id>/',
          views.remove_evidence, name='remove-evidence'),
     path('cashin/delete/<int:_id>/', views.cashin_delete, name='cashin-delete'),
+    path('report/sales/', views.sales_report_index, name='sales-report-index'),
+    path('report/sales/export/excel/', views.sales_report_export_excel, name='sales-report-export-excel'),
     path('order/invoice/<path:_id>/', views.order_invoice, name='order-invoice'),
     path('order/bap/<path:_id>/', views.order_bap, name='order-bap'),
     path('order/checklist/<path:_id>/',

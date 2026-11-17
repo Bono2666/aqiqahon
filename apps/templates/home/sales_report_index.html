@@ -1,0 +1,149 @@
+{% extends 'layouts/base.html' %}
+
+{% block title %} Laporan Penjualan {% endblock title %}
+
+{% block content %}
+
+{% load humanize %}
+{% load user_agents %}
+
+<style>
+    .sales-report-branches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+    .sales-report-branches .form-check {
+        padding-left: 1.5rem;
+        margin-bottom: 0;
+    }
+    .sales-report-branches .form-check-label {
+        font-size: 0.8rem;
+    }
+</style>
+
+<div class="container-fluid py-0">
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-6 p-4 {% if request|is_mobile %}z-index-0{% endif %}">
+                <div class="row mb-4">
+                    <div class="col-12 col-md-6 d-flex align-items-center">
+                        <h4 class="mb-0">Laporan Penjualan</h4>
+                    </div>
+                    <div class="col-12 col-md-6 text-md-end mt-2 mt-md-0">
+                        <a class="btn btn-sm bg-gradient-success text-white mb-0" href="{% url 'sales-report-export-excel' %}?{{ export_query }}">
+                            <i class="fas fa-file-excel"></i>&nbsp;&nbsp;Export Excel
+                        </a>
+                    </div>
+                </div>
+
+                <form method="get" id="sales-report-form" class="mb-4">
+                    <div class="row align-items-end">
+                        <div class="col-12 col-md-3 mb-3">
+                            <label class="form-control-label" for="month">Bulan Pengiriman</label>
+                            <div class="input-group input-group-outline">
+                                <input type="month" id="month" name="month" class="form-control form-control-sm" value="{{ selected_month }}" onchange="this.form.submit()">
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-9 mb-3">
+                            <label class="form-control-label d-block">Cabang</label>
+                            <div class="sales-report-branches">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="branch-all" {% if not selected_branches %}checked{% endif %}>
+                                    <label class="form-check-label fw-bold" for="branch-all">Semua Cabang</label>
+                                </div>
+                                {% for area in areas %}
+                                <div class="form-check">
+                                    <input class="form-check-input branch-check" type="checkbox" name="branch" value="{{ area.area_id }}" id="branch-{{ area.area_id }}" {% if area.area_id in selected_branches %}checked{% endif %}>
+                                    <label class="form-check-label" for="branch-{{ area.area_id }}">{{ area.area_name }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <h6 class="mb-3">Ringkasan Penjualan &mdash; {{ period_label }}</h6>
+                <div class="card-body px-0 pt-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Cabang</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Jumlah Pesanan</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Jumlah Kambing</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Total Penjualan</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Uang Masuk</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Sisa Pembayaran</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in summaries %}
+                                <tr>
+                                    <td><h6 class="mb-0 text-sm">{{ item.area.area_name }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ item.orders|intcomma }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ item.kambing|intcomma }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ item.total_biaya|intcomma }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ item.uang_masuk|intcomma }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ item.sisa|intcomma }}</h6></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center text-sm text-secondary">Tidak ada cabang.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% if summaries %}
+                            <tfoot>
+                                <tr>
+                                    <th class="text-sm">TOTAL</th>
+                                    <th class="text-sm text-end">{{ grand.orders|intcomma }}</th>
+                                    <th class="text-sm text-end">{{ grand.kambing|intcomma }}</th>
+                                    <th class="text-sm text-end">{{ grand.total_biaya|intcomma }}</th>
+                                    <th class="text-sm text-end">{{ grand.uang_masuk|intcomma }}</th>
+                                    <th class="text-sm text-end">{{ grand.sisa|intcomma }}</th>
+                                </tr>
+                            </tfoot>
+                            {% endif %}
+                        </table>
+                    </div>
+                    <p class="text-xs text-secondary mt-3 mb-0">
+                        Pesanan dengan status PENDING, DRAFT, dan BATAL tidak dihitung. Periode berdasarkan tanggal kirim.
+                        File Excel berisi satu sheet per cabang dengan rincian setiap pesanan.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock content %}
+
+{% block javascripts %}
+<script>
+    (function () {
+        var form = document.getElementById('sales-report-form');
+        var all = document.getElementById('branch-all');
+        var checks = document.querySelectorAll('.branch-check');
+
+        all.addEventListener('change', function () {
+            for (var i = 0; i < checks.length; i++) {
+                checks[i].checked = false;
+            }
+            all.checked = true;
+            form.submit();
+        });
+
+        for (var i = 0; i < checks.length; i++) {
+            checks[i].addEventListener('change', function () {
+                var any = false;
+                for (var j = 0; j < checks.length; j++) {
+                    if (checks[j].checked) { any = true; break; }
+                }
+                all.checked = !any;
+                form.submit();
+            });
+        }
+    })();
+</script>
+{% endblock javascripts %}

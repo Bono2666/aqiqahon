@@ -11,7 +11,7 @@ GOAT_TYPE_COOKING_PRICE = {
     'TYPEC': 425000,   # Tipe C
     'TYPED': 425000,   # Tipe D
     'SUPER': 475000,   # Super
-    'SUPRP': 470000,   # Super+
+    'SUPRP': 475000,   # Super+
     'ISTMW': 525000,   # Istimewa
     'STMWP': 525000,   # Istimewa+
 }

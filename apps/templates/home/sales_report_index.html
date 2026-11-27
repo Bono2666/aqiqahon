@@ -72,6 +72,7 @@
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Cabang</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Jumlah Pesanan</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Jumlah Kambing</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Biaya Masak</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Total Penjualan</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Uang Masuk</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Sisa Pembayaran</th>
@@ -83,13 +84,14 @@
                                     <td><h6 class="mb-0 text-sm">{{ item.area.area_name }}</h6></td>
                                     <td><h6 class="mb-0 text-sm text-end">{{ item.orders|intcomma }}</h6></td>
                                     <td><h6 class="mb-0 text-sm text-end">{{ item.kambing|intcomma }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ item.biaya_masak|intcomma }}</h6></td>
                                     <td><h6 class="mb-0 text-sm text-end">{{ item.total_biaya|intcomma }}</h6></td>
                                     <td><h6 class="mb-0 text-sm text-end">{{ item.uang_masuk|intcomma }}</h6></td>
                                     <td><h6 class="mb-0 text-sm text-end">{{ item.sisa|intcomma }}</h6></td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="6" class="text-center text-sm text-secondary">Tidak ada cabang.</td>
+                                    <td colspan="7" class="text-center text-sm text-secondary">Tidak ada cabang.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -99,6 +101,7 @@
                                     <th class="text-sm">TOTAL</th>
                                     <th class="text-sm text-end">{{ grand.orders|intcomma }}</th>
                                     <th class="text-sm text-end">{{ grand.kambing|intcomma }}</th>
+                                    <th class="text-sm text-end">{{ grand.biaya_masak|intcomma }}</th>
                                     <th class="text-sm text-end">{{ grand.total_biaya|intcomma }}</th>
                                     <th class="text-sm text-end">{{ grand.uang_masuk|intcomma }}</th>
                                     <th class="text-sm text-end">{{ grand.sisa|intcomma }}</th>
@@ -109,6 +112,7 @@
                     </div>
                     <p class="text-xs text-secondary mt-3 mb-0">
                         Pesanan dengan status PENDING, DRAFT, dan BATAL tidak dihitung. Periode berdasarkan tanggal kirim.
+                        Biaya Masak adalah rincian dari harga paket (sudah termasuk dalam Total Penjualan).
                         File Excel berisi satu sheet per cabang dengan rincian setiap pesanan.
                     </p>
                 </div>

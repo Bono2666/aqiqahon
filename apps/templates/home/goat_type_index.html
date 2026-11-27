@@ -4,6 +4,8 @@
 
 {% block content %}
 
+{% load humanize %}
+
 {% load user_agents %}
 
 <!-- Page content -->
@@ -39,6 +41,7 @@
                                     </th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Nama Jenis</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Urutan</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Biaya Masak / Ekor</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -56,6 +59,9 @@
                                     </td>
                                     <td>
                                         <h6 class="mb-0 text-sm">{{ item.display_order }}</h6>
+                                    </td>
+                                    <td>
+                                        <h6 class="mb-0 text-sm text-end">{{ item.cooking_price|intcomma }}</h6>
                                     </td>
                                 </tr>
                                 {% endfor %}

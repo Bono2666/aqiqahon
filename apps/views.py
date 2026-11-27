@@ -1748,6 +1748,7 @@ def goat_type_add(request):
 @role_required(allowed_roles='GOATTYPE')
 def goat_type_view(request, _id):
     goat_types = GoatType.objects.get(goat_type_id=_id)
+    goat_types.cooking_price = '{:,}'.format(goat_types.cooking_price)
     form = FormGoatTypeView(instance=goat_types)
 
     context = {
@@ -1999,6 +2000,7 @@ def package_rice_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2114,6 +2116,7 @@ def package_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2229,6 +2232,7 @@ def package_subcuisine_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2344,6 +2348,7 @@ def package_sidecuisine1_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2459,6 +2464,7 @@ def package_sidecuisine2_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2574,6 +2580,7 @@ def package_sidecuisine3_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2689,6 +2696,7 @@ def package_sidecuisine4_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2804,6 +2812,7 @@ def package_sidecuisine5_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -2919,6 +2928,7 @@ def package_beverage_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -3034,6 +3044,7 @@ def package_bag_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -3149,6 +3160,7 @@ def package_box_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -3264,6 +3276,7 @@ def package_souvenir_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -3379,6 +3392,7 @@ def package_other_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -3494,6 +3508,7 @@ def package_addon_view(request, _id):
     packages = Package.objects.get(package_id=_id)
     packages.male_price = '{:,}'.format(packages.male_price)
     packages.female_price = '{:,}'.format(packages.female_price)
+    packages.cooking_price = '{:,}'.format(packages.cooking_price)
     form = FormPackageView(instance=packages)
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
@@ -8654,6 +8669,8 @@ def _sales_report_build_row(order):
     goat_types = {'Betina': [], 'Jantan': []}
     jumlah_kambing = 0
     harga_paket = 0
+    biaya_masak = 0
+    ada_mentah = False
     biaya_tambahan = 0
     produk = {key: {'qty': 0, 'total': 0, 'prices': set()} for key, _l, _k in SALES_REPORT_PRODUCT_GROUPS}
     produk_names = []
@@ -8678,6 +8695,10 @@ def _sales_report_build_row(order):
             # Paket kambing
             harga_paket += base
             jumlah_kambing += package.quantity * qty
+            cooking = pkg.cooking_price if pkg.cooking_price is not None else package.cooking_price
+            biaya_masak += (cooking or 0) * qty
+            if 'mentah' in package.package_name.lower():
+                ada_mentah = True
             tipe = pkg.type if pkg.type in goat_types else 'Jantan'
             names = [g.goat_type_name for g in (package.goat_type, package.goat_type2) if g]
             for name in names or [package.package_name]:
@@ -8731,6 +8752,8 @@ def _sales_report_build_row(order):
         'type_jantan': ', '.join(goat_types['Jantan']),
         'jumlah_kambing': jumlah_kambing,
         'harga_paket': harga_paket,
+        'mentah': 'x' if ada_mentah else '',
+        'biaya_masak': biaya_masak,
         'biaya_tambahan': biaya_tambahan,
         'total_addon': total_addon,
         'potongan': potongan,
@@ -8784,6 +8807,7 @@ def _sales_report_summary(rows):
     return {
         'orders': len(rows),
         'kambing': sum(r['jumlah_kambing'] for r in rows),
+        'biaya_masak': sum(r['biaya_masak'] for r in rows),
         'total_biaya': sum(r['total_biaya'] for r in rows),
         'uang_masuk': sum(r['uang_masuk'] for r in rows),
         'sisa': sum(r['sisa'] for r in rows),
@@ -8800,7 +8824,7 @@ def sales_report_index(request):
     selected_branches = [b for b in request.GET.getlist('branch') if b and b != 'all']
 
     summaries = []
-    grand = {'orders': 0, 'kambing': 0, 'total_biaya': 0, 'uang_masuk': 0, 'sisa': 0}
+    grand = {'orders': 0, 'kambing': 0, 'biaya_masak': 0, 'total_biaya': 0, 'uang_masuk': 0, 'sisa': 0}
     for area, rows in _sales_report_data(_sales_report_areas(request), first_day, last_day):
         summary = _sales_report_summary(rows)
         summaries.append({'area': area, **summary})
@@ -8878,6 +8902,8 @@ def sales_report_export_excel(request):
         ('TYPE', 'JANTAN', 12, 'type_jantan', 'center'),
         ('BANYAK', None, 8, 'jumlah_kambing', 'num'),
         ('HARGA PAKET AQIQAH', None, 14, 'harga_paket', 'num'),
+        ('MENTAH / DIMASAK', 'Mentah = "x"', 10, 'mentah', 'center'),
+        ('MENTAH / DIMASAK', 'MASAK', 12, 'biaya_masak', 'num'),
         ('BIAYA TAMBAHAN / UPGRADE', None, 13, 'biaya_tambahan', 'num'),
         ('ADD-ON', None, 12, 'total_addon', 'num'),
         ('DISCOUNT/ POTONGAN HARGA', None, 13, 'potongan', 'num'),

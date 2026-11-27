@@ -581,16 +581,19 @@ class FormGoatType(ModelForm):
         self.fields['goat_type_id'].label = 'Kode Jenis'
         self.fields['goat_type_name'].label = 'Nama Jenis'
         self.fields['display_order'].label = 'Urutan'
+        self.fields['cooking_price'].label = 'Biaya Masak / Ekor'
         self.fields['goat_type_id'].widget = forms.TextInput(
             {'class': 'form-control-sm text-uppercase'})
         self.fields['goat_type_name'].widget = forms.TextInput(
             {'class': 'form-control-sm'})
         self.fields['display_order'].widget = forms.NumberInput(
             {'class': 'form-control-sm no-spinners'})
+        self.fields['cooking_price'].widget = forms.NumberInput(
+            {'class': 'form-control-sm no-spinners'})
 
     class Meta:
         model = GoatType
-        fields = ['goat_type_id', 'goat_type_name', 'display_order']
+        fields = ['goat_type_id', 'goat_type_name', 'display_order', 'cooking_price']
 
 
 class FormGoatTypeUpdate(ModelForm):
@@ -599,14 +602,17 @@ class FormGoatTypeUpdate(ModelForm):
         self.label_suffix = ''
         self.fields['goat_type_name'].label = 'Nama Jenis'
         self.fields['display_order'].label = 'Urutan'
+        self.fields['cooking_price'].label = 'Biaya Masak / Ekor'
         self.fields['goat_type_name'].widget = forms.TextInput(
             {'class': 'form-control-sm'})
         self.fields['display_order'].widget = forms.NumberInput(
             {'class': 'form-control-sm no-spinners'})
+        self.fields['cooking_price'].widget = forms.NumberInput(
+            {'class': 'form-control-sm no-spinners'})
 
     class Meta:
         model = GoatType
-        fields = ['goat_type_name', 'display_order']
+        fields = ['goat_type_name', 'display_order', 'cooking_price']
 
 
 class FormGoatTypeView(ModelForm):
@@ -619,10 +625,13 @@ class FormGoatTypeView(ModelForm):
             {'class': 'form-control-sm', 'readonly': 'readonly'})
         self.fields['display_order'].widget = forms.NumberInput(
             {'class': 'form-control-sm no-spinners', 'readonly': 'readonly'})
+        self.fields['cooking_price'].label = 'Biaya Masak / Ekor'
+        self.fields['cooking_price'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'readonly': 'readonly'})
 
     class Meta:
         model = GoatType
-        fields = ['goat_type_id', 'goat_type_name', 'display_order']
+        fields = ['goat_type_id', 'goat_type_name', 'display_order', 'cooking_price']
 
 
 class FormDashboard(ModelForm):
@@ -685,6 +694,7 @@ class FormPackage(ModelForm):
         self.fields['category'].label = 'Kategori'
         self.fields['male_price'].label = 'Harga Jual Jantan'
         self.fields['female_price'].label = 'Harga Jual Betina'
+        self.fields['cooking_price'].label = 'Biaya Masak'
         self.fields['box'].label = 'Jumlah Box'
         self.fields['quantity'].label = 'Jumlah Kambing'
         self.fields['type'].label = 'Tipe Kambing'
@@ -703,6 +713,8 @@ class FormPackage(ModelForm):
             {'class': 'form-control-sm no-spinners'})
         self.fields['quantity'].widget = forms.NumberInput(
             {'class': 'form-control-sm no-spinners'})
+        self.fields['cooking_price'].widget = forms.NumberInput(
+            {'class': 'form-control-sm no-spinners'})
 
     class Meta:
         model = Package
@@ -717,6 +729,7 @@ class FormPackageUpdate(ModelForm):
         self.fields['category'].label = 'Kategori'
         self.fields['male_price'].label = 'Harga Jual Jantan'
         self.fields['female_price'].label = 'Harga Jual Betina'
+        self.fields['cooking_price'].label = 'Biaya Masak'
         self.fields['box'].label = 'Jumlah Box'
         self.fields['quantity'].label = 'Jumlah Kambing'
         self.fields['type'].label = 'Tipe Kambing'
@@ -733,6 +746,8 @@ class FormPackageUpdate(ModelForm):
             {'class': 'form-control-sm no-spinners'})
         self.fields['quantity'].widget = forms.NumberInput(
             {'class': 'form-control-sm no-spinners'})
+        self.fields['cooking_price'].widget = forms.NumberInput(
+            {'class': 'form-control-sm no-spinners'})
 
     class Meta:
         model = Package
@@ -748,6 +763,7 @@ class FormPackageView(ModelForm):
         self.fields['category'].label = 'Kategori'
         self.fields['male_price'].label = 'Harga Jual Jantan'
         self.fields['female_price'].label = 'Harga Jual Betina'
+        self.fields['cooking_price'].label = 'Biaya Masak'
         self.fields['box'].label = 'Jumlah Box'
         self.fields['quantity'].label = 'Jumlah Kambing'
         self.fields['type'].label = 'Tipe Kambing'
@@ -764,11 +780,13 @@ class FormPackageView(ModelForm):
             {'class': 'form-control-sm', 'readonly': 'readonly'})
         self.fields['quantity'].widget = forms.NumberInput(
             {'class': 'form-control-sm', 'readonly': 'readonly'})
+        self.fields['cooking_price'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'readonly': 'readonly'})
 
     class Meta:
         model = Package
         fields = ['package_id', 'package_name', 'category',
-                  'male_price', 'female_price', 'box', 'quantity', 'type', 'goat_type', 'goat_type2', 'dashboard']
+                  'male_price', 'female_price', 'cooking_price', 'box', 'quantity', 'type', 'goat_type', 'goat_type2', 'dashboard']
 
 
 class DateInput(forms.DateInput):

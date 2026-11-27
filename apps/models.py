@@ -111,6 +111,8 @@ class Category(models.Model):
 class GoatType(models.Model):
     goat_type_id = models.CharField(max_length=20, primary_key=True)
     goat_type_name = models.CharField(max_length=50)
+    cooking_price = models.DecimalField(
+        max_digits=12, decimal_places=0, default=0)
     display_order = models.IntegerField(default=0)
     active = models.BooleanField(default=True)
     entry_date = models.DateTimeField(null=True)
@@ -163,6 +165,8 @@ class Package(models.Model):
     male_price = models.DecimalField(
         max_digits=12, decimal_places=0, default=0)
     female_price = models.DecimalField(
+        max_digits=12, decimal_places=0, default=0)
+    cooking_price = models.DecimalField(
         max_digits=12, decimal_places=0, default=0)
     box = models.IntegerField(default=0)
     quantity = models.IntegerField(default=0)
@@ -925,6 +929,10 @@ class OrderPackage(models.Model):
         max_digits=12, decimal_places=0, default=0)
     total_price = models.DecimalField(
         max_digits=12, decimal_places=0, default=0)
+    # Biaya masak per paket, disalin dari Package saat pesanan dibuat
+    # supaya laporan lama tidak berubah ketika master harga diubah.
+    cooking_price = models.DecimalField(
+        max_digits=12, decimal_places=0, null=True, blank=True)
     entry_date = models.DateTimeField(null=True)
     entry_by = models.CharField(max_length=50, null=True)
     update_date = models.DateTimeField(
@@ -940,6 +948,8 @@ class OrderPackage(models.Model):
     def save(self, *args, **kwargs):
         self.total_price = (Decimal(self.quantity) *
                             self.unit_price) + self.extra_price
+        if self.cooking_price is None and self.package_id:
+            self.cooking_price = self.package.cooking_price or 0
         if not self.entry_date:
             self.entry_date = timezone.now()
             self.entry_by = 'customer'

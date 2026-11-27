@@ -130,7 +130,7 @@
                                         <select name="goat_type" class="form-control form-select-sm">
                                             <option value="">-- Pilih --</option>
                                             {% for item in goat_types %}
-                                            <option value="{{ item.goat_type_id }}">{{ item.goat_type_name }}</option>
+                                            <option value="{{ item.goat_type_id }}" data-cooking="{{ item.cooking_price|floatformat:0 }}">{{ item.goat_type_name }}</option>
                                             {% endfor %}
                                         </select>
                                         <div class="text-sm text-danger">
@@ -144,7 +144,7 @@
                                         <select name="goat_type2" class="form-control form-select-sm">
                                             <option value="">-- Pilih --</option>
                                             {% for item in goat_types %}
-                                            <option value="{{ item.goat_type_id }}">{{ item.goat_type_name }}</option>
+                                            <option value="{{ item.goat_type_id }}" data-cooking="{{ item.cooking_price|floatformat:0 }}">{{ item.goat_type_name }}</option>
                                             {% endfor %}
                                         </select>
                                         <div class="text-sm text-danger">
@@ -167,6 +167,22 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="row">
+                                <div class="col-md-2">
+                                    <div class="shadow-none">
+                                        {{ form.cooking_price.label_tag }}{{ form.cooking_price }}
+                                        <div class="text-sm text-danger">
+                                            {{ form.cooking_price.errors }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-10 d-flex align-items-end">
+                                    <p class="text-xs text-secondary mb-3">
+                                        Biaya masak seluruh kambing dalam paket. Terisi otomatis dari biaya masak per ekor di master Jenis Kambing
+                                        saat Jumlah Kambing / Jenis Kambing diubah. Isi 0 untuk paket mentah.
+                                    </p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -185,5 +201,32 @@
             this.nextElementSibling.classList.toggle('show');
         });
     }
+</script>
+<script>
+    // Hitung otomatis biaya masak paket dari biaya masak per ekor jenis kambing.
+    (function () {
+        var qty = document.querySelector('[name="quantity"]');
+        var goat1 = document.querySelector('select[name="goat_type"]');
+        var goat2 = document.querySelector('select[name="goat_type2"]');
+        var cooking = document.querySelector('[name="cooking_price"]');
+        if (!qty || !goat1 || !goat2 || !cooking || cooking.readOnly) return;
+
+        function price(select) {
+            var opt = select.options[select.selectedIndex];
+            return opt && opt.dataset.cooking ? parseFloat(opt.dataset.cooking) || 0 : 0;
+        }
+
+        function recalc() {
+            var n = parseInt(qty.value, 10) || 0;
+            if (n <= 0 || !goat1.value) { cooking.value = 0; return; }
+            cooking.value = goat2.value
+                ? price(goat1) + price(goat2) * Math.max(n - 1, 1)
+                : price(goat1) * n;
+        }
+
+        qty.addEventListener('change', recalc);
+        goat1.addEventListener('change', recalc);
+        goat2.addEventListener('change', recalc);
+    })();
 </script>
 {% endblock javascripts %}

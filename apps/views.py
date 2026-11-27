@@ -8853,6 +8853,7 @@ def sales_report_export_excel(request):
         'date': workbook.add_format({**base, 'align': 'center', 'num_format': 'dd/mm/yyyy'}),
         'num': workbook.add_format({**base, 'num_format': '#,##0'}),
         'phone': workbook.add_format({**base, 'num_format': '@'}),
+        'empty': workbook.add_format({**base, 'italic': True, 'align': 'center', 'font_color': '#C00000'}),
     }
 
     # (judul header, sub-header atau None, lebar, key/getter, format)
@@ -8905,6 +8906,7 @@ def sales_report_export_excel(request):
     ]
 
     used_names = set()
+    first_sheet_with_data = None
     for area, rows in data:
         sheet_name = re.sub(r'[\[\]:*?/\\]', ' ', area.area_name.upper())[:31] or area.area_id
         while sheet_name in used_names:
@@ -8942,6 +8944,12 @@ def sales_report_export_excel(request):
         for idx, (_t, _s, width, _g, _f) in enumerate(columns):
             ws.set_column(idx, idx, width)
 
+        if not rows:
+            ws.merge_range(first_data_row, 0, first_data_row, 12,
+                           'Tidak ada pesanan pada periode ini', fmt['empty'])
+        elif first_sheet_with_data is None:
+            first_sheet_with_data = ws
+
         for i, r in enumerate(rows):
             row = first_data_row + i
             for c, (_t, _s, _w, getter, f) in enumerate(columns):
@@ -8977,6 +8985,10 @@ def sales_report_export_excel(request):
 
     if not data:
         workbook.add_worksheet('KOSONG').write(0, 0, 'Tidak ada cabang yang dipilih.')
+
+    # Buka file langsung di sheet pertama yang berisi pesanan.
+    if first_sheet_with_data is not None:
+        first_sheet_with_data.activate()
 
     workbook.close()
     output.seek(0)

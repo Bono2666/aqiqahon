@@ -5693,6 +5693,100 @@ def _text_or_empty(value):
     return '' if value is None else str(value)
 
 
+LOTTERY_COUPON_VALUE = 1000000   # setiap kelipatan Rp 1 juta = 1 kupon undian
+LOTTERY_COUPON_COLUMNS = 5
+LOTTERY_COUPON_MIN_SLOTS = 20
+
+
+def _lottery_coupon_count(transaction_total):
+    """Jumlah kupon undian: 1 kupon per kelipatan Rp 1.000.000 transaksi."""
+    try:
+        return max(int(transaction_total // LOTTERY_COUPON_VALUE), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _fit_text(pdf_file, text, font, size, max_width):
+    text = _text_or_empty(text).strip()
+    if pdf_file.stringWidth(text, font, size) <= max_width:
+        return text
+    while text and pdf_file.stringWidth(text + '...', font, size) > max_width:
+        text = text[:-1]
+    return text.rstrip() + '...'
+
+
+def _draw_lottery_coupons(pdf_file, order, coupon_count, content_bottom,
+                          left=35, right=555, bottom_margin=30):
+    """Gambar blok KUPON UNDIAN di bagian bawah halaman surat jalan.
+
+    Kupon yang menjadi hak pemesan diisi nama, no. HP, dan domisili;
+    sisanya kosong. Minimal 20 kotak (5 x 4), bertambah per baris bila
+    kuponnya lebih banyak. Bila tidak muat di bawah isi surat jalan,
+    kupon dipindah ke halaman berikutnya.
+    """
+    if coupon_count <= 0:
+        return
+
+    cols = LOTTERY_COUPON_COLUMNS
+    slots = max(LOTTERY_COUPON_MIN_SLOTS, -(-coupon_count // cols) * cols)
+    rows = slots // cols
+    gap = 4
+    box_w = (right - left - gap * (cols - 1)) / cols
+    box_h = 34
+    title_gap = 14
+    block_h = title_gap + rows * box_h + (rows - 1) * gap
+
+    _, page_height = A4
+    usable_h = page_height - bottom_margin - 40
+    if bottom_margin + min(block_h, usable_h) > content_bottom - 10:
+        pdf_file.showPage()
+    top = bottom_margin + min(block_h, usable_h)
+
+    def draw_title(title_top):
+        pdf_file.setFont('Helvetica-Bold', 8)
+        pdf_file.drawString(left, title_top - 8, 'KUPON UNDIAN')
+        pdf_file.setFont('Helvetica', 6)
+        pdf_file.drawRightString(
+            right, title_top - 8,
+            f'Setiap kelipatan transaksi Rp 1.000.000 mendapat 1 kupon (total {coupon_count} kupon)')
+
+    draw_title(top)
+
+    name = order.customer_name
+    phone = order.customer_phone
+    city = order.customer_city or order.customer_district
+    blank = '__________________'
+    label_w = 21
+    value_w = box_w - 8 - label_w - 2
+
+    row_offset = 0
+    for i in range(slots):
+        row, col = divmod(i, cols)
+        x = left + col * (box_w + gap)
+        y_top = top - title_gap - (row - row_offset) * (box_h + gap)
+        if y_top - box_h < bottom_margin - 5:
+            # Lanjut di halaman baru bila kupon sangat banyak.
+            pdf_file.showPage()
+            top = page_height - 40
+            row_offset = row
+            draw_title(top)
+            y_top = top - title_gap
+        pdf_file.rect(x, y_top - box_h, box_w, box_h, stroke=True)
+
+        pdf_file.setFont('Helvetica-Bold', 6.5)
+        pdf_file.drawString(x + 4, y_top - 8, f'KUPON {i + 1:02d}')
+
+        filled = i < coupon_count
+        line_y = y_top - 15
+        for label, value in (('Nama', name), ('No', phone), ('Dom', city)):
+            pdf_file.setFont('Helvetica', 5.5)
+            pdf_file.drawString(x + 4, line_y, label)
+            pdf_file.drawString(x + 4 + label_w - 4, line_y, ':')
+            text = _fit_text(pdf_file, value, 'Helvetica', 5.5, value_w) if filled else blank
+            pdf_file.drawString(x + 4 + label_w, line_y, text)
+            line_y -= 6.5
+
+
 def _join_nonempty(parts, separator=', '):
     return separator.join(str(part) for part in parts if part)
 
@@ -7476,6 +7570,7 @@ def order_bap(request, _id):
     pdf_file.setFont("Helvetica-Bold", 8)
     pdf_file.drawString(490 - total_str_width - 5, y + 5, total_str)
     pdf_file.rect(490, y, 65, 15, stroke=True)
+    coupon_count = _lottery_coupon_count(total - order.discount - order.promo_nominal)
     total = total - order.discount - order.promo_nominal - order.down_payment
     total_str = "{:,}".format(total)
     total_str_width = pdf_file.stringWidth(total_str, "Helvetica", 8)
@@ -7543,6 +7638,9 @@ def order_bap(request, _id):
     pdf_file.drawString(
         255, y - 5, 'setelah masakan diterima')
     pdf_file.rect(460, y - 10, 45, 25, stroke=True)
+
+    # Kupon undian: 1 kupon per kelipatan Rp 1 juta transaksi.
+    _draw_lottery_coupons(pdf_file, order, coupon_count, content_bottom=y - 25)
 
     pdf_file.save()
 

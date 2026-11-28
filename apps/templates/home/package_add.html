@@ -183,6 +183,22 @@
                                     </p>
                                 </div>
                             </div>
+                            <div class="row">
+                                <div class="col-12">
+                                    <label class="form-control-label">Cabang</label>
+                                    <div class="d-flex flex-wrap package-areas" style="gap: 0.25rem 1.25rem;">
+                                        {% for area in areas %}
+                                        <div class="form-check mb-0">
+                                            <input class="form-check-input" type="checkbox" name="areas" value="{{ area.area_id }}" id="area-{{ area.area_id }}" {% if area.area_id in selected_areas %}checked{% endif %}>
+                                            <label class="form-check-label" for="area-{{ area.area_id }}">{{ area.area_name }}</label>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                    <p class="text-xs text-secondary mt-1 mb-3">
+                                        Paket hanya bisa dipilih pada pesanan dari cabang yang dicentang. Kosongkan semua untuk berlaku di semua cabang.
+                                    </p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

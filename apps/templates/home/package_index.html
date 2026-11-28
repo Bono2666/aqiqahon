@@ -41,6 +41,8 @@
                                         Nama Paket</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">
                                         Kategori</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">
+                                        Cabang</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">
                                         Jumlah Box</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">
@@ -63,6 +65,9 @@
                                     </td>
                                     <td>
                                         <h6 class="mb-0 text-sm">{{ item.category.category_name }}</h6>
+                                    </td>
+                                    <td>
+                                        <h6 class="mb-0 text-sm text-wrap">{% for area in item.areas.all %}{{ area.area_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-secondary">Semua Cabang</span>{% endfor %}</h6>
                                     </td>
                                     <td>
                                         <h6 class="mb-0 text-sm text-end">{{ item.box }}</h6>

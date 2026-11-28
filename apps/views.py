@@ -1916,10 +1916,30 @@ def dashboard_card_delete(request, _id):
     return HttpResponseRedirect(reverse('dashboard-card-index'))
 
 
+def _packages_for_order(order, category, exclude_ids=None):
+    """Paket aktif pada kategori yang berlaku untuk cabang pesanan.
+
+    Paket tanpa cabang terdaftar berlaku untuk semua cabang.
+    """
+    packages = Package.objects.filter(category=category, active=True)
+    if order is not None and order.regional_id:
+        packages = packages.filter(Q(areas__isnull=True) | Q(areas=order.regional_id))
+    else:
+        packages = packages.filter(areas__isnull=True)
+    if exclude_ids is not None:
+        packages = packages.exclude(package_id__in=exclude_ids)
+    return packages.distinct()
+
+
+def _save_package_areas(package, request):
+    area_ids = [a for a in request.POST.getlist('areas') if a]
+    package.areas.set(AreaSales.objects.filter(area_id__in=area_ids))
+
+
 @login_required(login_url='/login/')
 @role_required(allowed_roles='PACKAGE')
 def package_index(request):
-    packages = Package.objects.all()
+    packages = Package.objects.all().prefetch_related('areas')
 
     context = {
         'data': packages,
@@ -1940,6 +1960,8 @@ def package_add(request):
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
     dashboards = Dashboard.objects.filter(active=True).order_by('display_order', 'dashboard_id')
+    areas = AreaSales.objects.all().order_by('area_name')
+    selected_areas = request.POST.getlist('areas') if request.POST else []
     if request.POST:
         form = FormPackage(request.POST, request.FILES)
         if form.is_valid():
@@ -1958,6 +1980,7 @@ def package_add(request):
             if dashboard_id:
                 new.dashboard_id = dashboard_id
             new.save()
+            _save_package_areas(new, request)
             return HttpResponseRedirect(reverse('package-view', args=[new.package_id, ]))
         else:
             message = form.errors
@@ -1966,6 +1989,8 @@ def package_add(request):
                 'categories': categories,
                 'goat_types': goat_types,
                 'dashboards': dashboards,
+                'areas': areas,
+                'selected_areas': selected_areas,
                 'notif': order_notification(request),
                 'segment': 'package',
                 'group_segment': 'master',
@@ -1983,6 +2008,8 @@ def package_add(request):
             'categories': categories,
             'goat_types': goat_types,
             'dashboards': dashboards,
+            'areas': areas,
+            'selected_areas': selected_areas,
             'notif': order_notification(request),
             'segment': 'package',
             'group_segment': 'master',
@@ -3941,6 +3968,7 @@ def package_update(request, _id):
     categories = Category.objects.all()
     goat_types = GoatType.objects.filter(active=True).order_by('display_order', 'goat_type_id')
     dashboards = Dashboard.objects.filter(active=True).order_by('display_order', 'dashboard_id')
+    areas = AreaSales.objects.all().order_by('area_name')
     selected_rice = Rice.objects.filter(package_id=_id)
     selected_cuisine = MainCuisine.objects.filter(package_id=_id)
     selected_subcuisine = SubCuisine.objects.filter(package_id=_id)
@@ -4010,6 +4038,7 @@ def package_update(request, _id):
             update.male_price = request.POST.get('male_price')
             update.female_price = request.POST.get('female_price')
             update.save()
+            _save_package_areas(update, request)
             return HttpResponseRedirect(reverse('package-view', args=[_id, ]))
     else:
         form = FormPackageUpdate(instance=packages)
@@ -4021,6 +4050,8 @@ def package_update(request, _id):
         'categories': categories,
         'goat_types': goat_types,
         'dashboards': dashboards,
+        'areas': areas,
+        'selected_areas': request.POST.getlist('areas') if request.POST else list(packages.areas.values_list('area_id', flat=True)),
         'selected_rice': selected_rice,
         'selected_cuisine': selected_cuisine,
         'selected_subcuisine': selected_subcuisine,
@@ -4109,6 +4140,7 @@ def package_duplicate(request):
         active=False,
         male_price=original.male_price,
         female_price=original.female_price,
+        cooking_price=original.cooking_price,
         box=original.box,
         quantity=original.quantity,
         type=original.type,
@@ -4120,6 +4152,7 @@ def package_duplicate(request):
         update_date=now,
         update_by=user_id,
     )
+    new_package.areas.set(original.areas.all())
 
     rice_items = Rice.objects.filter(package=original)
     Rice.objects.bulk_create([
@@ -4851,7 +4884,7 @@ def order_child_cs_delete(request, _id, _child):
 
 def order_package_add(request, _id, _cat, _pack, _type, _add):
     categories = Category.objects.filter(active=True)
-    packages = Package.objects.filter(category=_cat, active=True).exclude(package_id__in=OrderPackage.objects.filter(
+    packages = _packages_for_order(Order.objects.filter(order_id=_id).first(), _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True)) if _cat != '0' else None
     box_types = Pack.objects.filter(package=_pack) if _pack != '0' else None
     main_cuisines = MainCuisine.objects.filter(package=_pack)
@@ -5172,7 +5205,7 @@ def order_cs_package_add(request, _id, _cat, _pack, _type):
 
 def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
     categories = Category.objects.filter(active=True)
-    packages = Package.objects.filter(category=_cat, active=True).exclude(package_id__in=OrderPackage.objects.filter(
+    packages = _packages_for_order(Order.objects.filter(order_id=_id).first(), _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack)) if _cat != '0' else None
     package = OrderPackage.objects.get(order_id=_id, id=_package)
     box_types = Pack.objects.filter(package=_pack) if _pack != '0' else None
@@ -6145,9 +6178,9 @@ def order_view(request, _id, _cat, _pack, _type, _crud):
     form = FormOrderView(instance=order)
     formChild = FormOrderChild()
     category = Category.objects.filter(active=True)
-    packages = Package.objects.filter(category=_cat, active=True).exclude(package_id__in=OrderPackage.objects.filter(
+    packages = _packages_for_order(order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True)) if _cat != '0' else None
-    packages_upd = Package.objects.filter(category=_cat, active=True).exclude(package_id__in=OrderPackage.objects.filter(
+    packages_upd = _packages_for_order(order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack)) if _cat != '0' else None
     box = Pack.objects.filter(package=_pack) if _pack != '0' else None
     main_cuisines = MainCuisine.objects.filter(package=_pack)

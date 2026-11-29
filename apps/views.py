@@ -1916,19 +1916,31 @@ def dashboard_card_delete(request, _id):
     return HttpResponseRedirect(reverse('dashboard-card-index'))
 
 
-def _packages_for_order(order, category, exclude_ids=None):
-    """Paket aktif pada kategori yang berlaku untuk cabang pesanan.
+def _branch_packages(order):
+    """Paket aktif yang berlaku untuk cabang pesanan.
 
     Paket tanpa cabang terdaftar berlaku untuk semua cabang.
     """
-    packages = Package.objects.filter(category=category, active=True)
+    packages = Package.objects.filter(active=True)
     if order is not None and order.regional_id:
-        packages = packages.filter(Q(areas__isnull=True) | Q(areas=order.regional_id))
-    else:
-        packages = packages.filter(areas__isnull=True)
+        return packages.filter(Q(areas__isnull=True) | Q(areas=order.regional_id))
+    return packages.filter(areas__isnull=True)
+
+
+def _packages_for_order(order, category, exclude_ids=None):
+    """Paket aktif pada kategori yang berlaku untuk cabang pesanan."""
+    packages = _branch_packages(order).filter(category=category)
     if exclude_ids is not None:
         packages = packages.exclude(package_id__in=exclude_ids)
     return packages.distinct()
+
+
+def _categories_for_order(order, selected_category=None):
+    """Kategori aktif yang punya paket untuk cabang pesanan (kategori terpilih tetap tampil)."""
+    available = Q(category_id__in=_branch_packages(order).values('category_id'))
+    if selected_category and selected_category != '0':
+        available |= Q(category_id=selected_category)
+    return Category.objects.filter(active=True).filter(available)
 
 
 def _save_package_areas(package, request):
@@ -4883,8 +4895,9 @@ def order_child_cs_delete(request, _id, _child):
 
 
 def order_package_add(request, _id, _cat, _pack, _type, _add):
-    categories = Category.objects.filter(active=True)
-    packages = _packages_for_order(Order.objects.filter(order_id=_id).first(), _cat, OrderPackage.objects.filter(
+    branch_order = Order.objects.filter(order_id=_id).first()
+    categories = _categories_for_order(branch_order, _cat)
+    packages = _packages_for_order(branch_order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True)) if _cat != '0' else None
     box_types = Pack.objects.filter(package=_pack) if _pack != '0' else None
     main_cuisines = MainCuisine.objects.filter(package=_pack)
@@ -5204,8 +5217,9 @@ def order_cs_package_add(request, _id, _cat, _pack, _type):
 
 
 def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
-    categories = Category.objects.filter(active=True)
-    packages = _packages_for_order(Order.objects.filter(order_id=_id).first(), _cat, OrderPackage.objects.filter(
+    branch_order = Order.objects.filter(order_id=_id).first()
+    categories = _categories_for_order(branch_order, _cat)
+    packages = _packages_for_order(branch_order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack)) if _cat != '0' else None
     package = OrderPackage.objects.get(order_id=_id, id=_package)
     box_types = Pack.objects.filter(package=_pack) if _pack != '0' else None
@@ -6177,7 +6191,7 @@ def order_view(request, _id, _cat, _pack, _type, _crud):
     leftoverfood = OrderLeftoverFood.objects.filter(order_id=_id)
     form = FormOrderView(instance=order)
     formChild = FormOrderChild()
-    category = Category.objects.filter(active=True)
+    category = _categories_for_order(order, _cat)
     packages = _packages_for_order(order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True)) if _cat != '0' else None
     packages_upd = _packages_for_order(order, _cat, OrderPackage.objects.filter(

@@ -839,6 +839,9 @@ class Order(models.Model):
     pending_payment = models.DecimalField(
         max_digits=12, decimal_places=0, default=0)
     promo = models.CharField(max_length=50, null=True)
+    # Detail promo yang dipilih; nama hadiah di `promo` ikut diperbarui saat master diubah.
+    promo_detail = models.ForeignKey(
+        'PromoDetail', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
     promo_nominal = models.DecimalField(
         max_digits=12, decimal_places=0, default=0)
     use_photo = models.BooleanField(default=False)

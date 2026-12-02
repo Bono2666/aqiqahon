@@ -876,9 +876,14 @@ def promo_delete(request, _id):
 def promo_detail_update(request, _id):
     promo_detail = PromoDetail.objects.get(id=_id)
     if request.POST:
+        old_gift = promo_detail.gift
         promo_detail.gift = request.POST.get('gift')
         promo_detail.nominal = request.POST.get('nominal')
         promo_detail.save()
+        if promo_detail.gift != old_gift:
+            # Pesanan menyimpan nama hadiah sebagai teks (dicetak di invoice & surat jalan),
+            # jadi ikut diganti. Nominal tidak diubah agar total pesanan lama tetap.
+            Order.objects.filter(promo_detail=promo_detail).update(promo=promo_detail.gift)
         return HttpResponseRedirect(reverse('promo-view', args=[promo_detail.promo_id, ]))
 
     return render(request, 'home/promo_view.html')
@@ -5719,10 +5724,12 @@ def _apply_order_promo(order, promo_detail=None):
     order.total_order = _calculate_order_base_total(order.order_id)
     if promo_detail:
         order.promo = promo_detail.gift
+        order.promo_detail = promo_detail
         order.promo_nominal = promo_detail.nominal
         order.total_order -= promo_detail.nominal
     else:
         order.promo = None
+        order.promo_detail = None
         order.promo_nominal = 0
 
 

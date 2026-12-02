@@ -9286,3 +9286,271 @@ def sales_report_export_excel(request):
     )
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+
+# ---------------------------------------------------------------------------
+# Rekap Pesanan: total pesanan per region x sumber informasi
+# ---------------------------------------------------------------------------
+
+# Pilihan "Sumber informasi?" di form pesanan.
+ORDER_RECAP_SOURCES = ['Brosur', 'Facebook', 'Google', 'Instagram', 'Kantor', 'Kerabat', 'Referensi',
+                       'Repeat Order', 'Sahabat Bumil', 'Tiktok', 'Website', 'Youtube']
+# Default sesuai lampiran PivotTable Rekap Pesanan.
+ORDER_RECAP_DEFAULT_SOURCES = ['Facebook', 'Google', 'Instagram', 'Sahabat Bumil', 'Tiktok', 'Youtube']
+ORDER_RECAP_EMPTY_SOURCE = '-'
+ORDER_RECAP_STATUSES = ['PENDING', 'DRAFT', 'CONFIRMED', 'DP', 'LUNAS', 'SELESAI', 'BATAL']
+ORDER_RECAP_DEFAULT_STATUSES = ['CONFIRMED', 'DP', 'LUNAS']
+
+
+def _source_label(source):
+    return '(Tidak diisi)' if source == ORDER_RECAP_EMPTY_SOURCE else source
+
+
+def _order_recap_options():
+    """Pilihan sumber informasi & status: daftar tetap ditambah nilai lain yang ada di data."""
+    sources = {s.lower(): s for s in ORDER_RECAP_SOURCES}
+    for value in Order.objects.exclude(info_source__isnull=True).values_list('info_source', flat=True).distinct():
+        value = (value or '').strip()
+        if value and value.lower() not in sources:
+            sources[value.lower()] = value
+    statuses = list(ORDER_RECAP_STATUSES)
+    for value in Order.objects.values_list('order_status', flat=True).distinct():
+        if value and value not in statuses:
+            statuses.append(value)
+    return sorted(sources.values(), key=str.lower) + [ORDER_RECAP_EMPTY_SOURCE], statuses
+
+
+def _order_recap_filters(request, source_options, status_options):
+    today = date.today()
+    try:
+        year = int(request.GET.get('year') or today.year)
+    except ValueError:
+        year = today.year
+    raw_month = request.GET.get('month', str(today.month))
+    month = None
+    if raw_month != 'all':
+        try:
+            month = int(raw_month)
+        except ValueError:
+            month = today.month
+        if not 1 <= month <= 12:
+            month = today.month
+    statuses = [s for s in request.GET.getlist('status') if s in status_options] or list(ORDER_RECAP_DEFAULT_STATUSES)
+    sources = [s for s in request.GET.getlist('source') if s in source_options] or list(ORDER_RECAP_DEFAULT_SOURCES)
+    return {'year': year, 'month': month, 'statuses': statuses, 'sources': sources}
+
+
+def _order_recap_data(request, filters):
+    """Return (regions, grand, orders) untuk cabang milik user.
+
+    regions: [{'name', 'lines': [{'source', 'label', 'count', 'total'}], 'count', 'total'}]
+    """
+    user_area_ids = AreaUser.objects.filter(
+        user_id=request.user.user_id).values_list('area_id', flat=True)
+    areas = list(AreaSales.objects.filter(area_id__in=user_area_ids))
+    area_info = {a.area_id.upper(): (a.area_name, (a.region or '').strip() or a.area_name) for a in areas}
+
+    orders = Order.objects.filter(
+        regional_id__in=[a.area_id for a in areas],
+        order_date__year=filters['year'],
+        order_status__in=filters['statuses'],
+    )
+    if filters['month']:
+        orders = orders.filter(order_date__month=filters['month'])
+
+    selected = {s.lower(): s for s in filters['sources']}
+    region_names = sorted({region for _name, region in area_info.values()}, key=str.lower)
+    sources = sorted([s for s in filters['sources'] if s != ORDER_RECAP_EMPTY_SOURCE], key=str.lower)
+    if ORDER_RECAP_EMPTY_SOURCE in filters['sources']:
+        sources.append(ORDER_RECAP_EMPTY_SOURCE)
+    cells = {(r, s): {'count': 0, 'total': 0} for r in region_names for s in sources}
+
+    included = []
+    for o in orders.values('order_id', 'order_date', 'regional_id', 'info_source', 'order_status',
+                           'total_order').order_by('order_date', 'order_id'):
+        raw_source = (o['info_source'] or '').strip()
+        source = selected.get(raw_source.lower() if raw_source else ORDER_RECAP_EMPTY_SOURCE)
+        if source is None:
+            continue
+        branch, region = area_info.get((o['regional_id'] or '').upper(), (o['regional_id'], o['regional_id']))
+        cell = cells.setdefault((region, source), {'count': 0, 'total': 0})
+        if region not in region_names:
+            region_names.append(region)
+        total = o['total_order'] or 0
+        cell['count'] += 1
+        cell['total'] += total
+        included.append({**o, 'branch': branch, 'region': region, 'source_label': _source_label(source),
+                         'total_order': total})
+
+    regions = []
+    grand = {'count': 0, 'total': 0}
+    for region in region_names:
+        lines = [{'source': s, 'label': _source_label(s), **cells.get((region, s), {'count': 0, 'total': 0})}
+                 for s in sources]
+        count = sum(l['count'] for l in lines)
+        total = sum(l['total'] for l in lines)
+        regions.append({'name': region, 'lines': lines, 'count': count, 'total': total})
+        grand['count'] += count
+        grand['total'] += total
+    return regions, grand, included
+
+
+def _order_recap_period_label(filters):
+    if filters['month']:
+        return f"{BULAN_FULL_ID[filters['month'] - 1]} {filters['year']}"
+    return f"Tahun {filters['year']}"
+
+
+def _order_recap_query(filters):
+    query = QueryDict(mutable=True)
+    query['year'] = str(filters['year'])
+    query['month'] = str(filters['month']) if filters['month'] else 'all'
+    query.setlist('status', filters['statuses'])
+    query.setlist('source', filters['sources'])
+    return query.urlencode()
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='SALES-REPORT')
+def order_recap_index(request):
+    source_options, status_options = _order_recap_options()
+    filters = _order_recap_filters(request, source_options, status_options)
+    regions, grand, _orders = _order_recap_data(request, filters)
+
+    first = Order.objects.exclude(order_date__isnull=True).aggregate(first=Min('order_date'))['first']
+    this_year = date.today().year
+    years = list(range(this_year + 1, min(first.year if first else this_year, filters['year']) - 1, -1))
+
+    context = {
+        'notif': order_notification(request),
+        'segment': 'order-recap',
+        'group_segment': 'accounting',
+        'crud': 'index',
+        'role': Auth.objects.filter(user_id=request.user.user_id).values_list('menu_id', flat=True),
+        'years': years,
+        'months': list(enumerate(BULAN_FULL_ID, 1)),
+        'filters': filters,
+        'source_options': [(s, _source_label(s)) for s in source_options],
+        'status_options': status_options,
+        'period_label': _order_recap_period_label(filters),
+        'regions': regions,
+        'grand': grand,
+        'export_query': _order_recap_query(filters),
+    }
+    return render(request, 'home/order_recap_index.html', context)
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='SALES-REPORT')
+def order_recap_export_excel(request):
+    source_options, status_options = _order_recap_options()
+    filters = _order_recap_filters(request, source_options, status_options)
+    regions, grand, orders = _order_recap_data(request, filters)
+
+    output = io.BytesIO()
+    workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+    base = {'font_name': 'Calibri', 'font_size': 10, 'valign': 'vcenter', 'border': 1}
+    fmt = {
+        'title': workbook.add_format({'bold': True, 'font_size': 14}),
+        'filter_label': workbook.add_format({'bold': True}),
+        'filter_value': workbook.add_format({}),
+        'header': workbook.add_format({**base, 'bold': True, 'align': 'center', 'text_wrap': True,
+                                       'bg_color': '#FF8C42', 'font_color': '#FFFFFF'}),
+        'region': workbook.add_format({**base, 'bold': True, 'align': 'center'}),
+        'text': workbook.add_format({**base}),
+        'center': workbook.add_format({**base, 'align': 'center'}),
+        'num': workbook.add_format({**base, 'num_format': '#,##0'}),
+        'date': workbook.add_format({**base, 'align': 'center', 'num_format': 'dd/mm/yyyy'}),
+        'sub_label': workbook.add_format({**base, 'bold': True, 'bg_color': '#FFF2CC'}),
+        'sub_num': workbook.add_format({**base, 'bold': True, 'num_format': '#,##0', 'bg_color': '#FFF2CC'}),
+        'total_label': workbook.add_format({**base, 'bold': True, 'bg_color': '#FFFF00'}),
+        'total_num': workbook.add_format({**base, 'bold': True, 'num_format': '#,##0', 'bg_color': '#FFFF00'}),
+    }
+
+    ws = workbook.add_worksheet('Rekap')
+    ws.merge_range(0, 0, 0, 3, 'Rekap Pesanan Sahabat Aqiqah', fmt['title'])
+    ws.write(1, 0, 'Filter:', fmt['filter_label'])
+    filter_rows = [
+        ('Tahun', str(filters['year'])),
+        ('Bulan', BULAN_FULL_ID[filters['month'] - 1] if filters['month'] else 'Semua Bulan'),
+        ('Status Pesanan', ', '.join(filters['statuses'])),
+        ('Sumber Informasi', ', '.join(_source_label(s) for s in filters['sources'])),
+    ]
+    for i, (label, value) in enumerate(filter_rows):
+        ws.write(2 + i, 0, label, fmt['filter_label'])
+        ws.write(2 + i, 1, value, fmt['filter_value'])
+
+    header_row = 3 + len(filter_rows)
+    for col, title in enumerate(['Region', 'Sumber Informasi', 'Jumlah Pesanan', 'Total Pesanan']):
+        ws.write(header_row, col, title, fmt['header'])
+    ws.set_column(0, 0, 18)
+    ws.set_column(1, 1, 20)
+    ws.set_column(2, 2, 15)
+    ws.set_column(3, 3, 20)
+
+    row = header_row + 1
+    subtotal_rows = []
+    for region in regions:
+        first_row = row
+        for line in region['lines']:
+            ws.write(row, 1, line['label'], fmt['text'])
+            ws.write_number(row, 2, line['count'], fmt['num'])
+            ws.write_number(row, 3, line['total'], fmt['num'])
+            row += 1
+        last_row = row - 1
+        if last_row > first_row:
+            ws.merge_range(first_row, 0, last_row, 0, region['name'], fmt['region'])
+        elif last_row == first_row:
+            ws.write(first_row, 0, region['name'], fmt['region'])
+        ws.merge_range(row, 0, row, 1, f"Total {region['name']}", fmt['sub_label'])
+        for col, key in ((2, 'count'), (3, 'total')):
+            if last_row >= first_row:
+                letter = xl_col_to_name(col)
+                ws.write_formula(row, col, f'=SUM({letter}{first_row + 1}:{letter}{last_row + 1})',
+                                 fmt['sub_num'], region[key])
+            else:
+                ws.write_number(row, col, region[key], fmt['sub_num'])
+        subtotal_rows.append(row)
+        row += 1
+
+    ws.merge_range(row, 0, row, 1, 'Grand Total', fmt['total_label'])
+    for col, key in ((2, 'count'), (3, 'total')):
+        letter = xl_col_to_name(col)
+        cells = '+'.join(f'{letter}{r + 1}' for r in subtotal_rows) or '0'
+        ws.write_formula(row, col, f'={cells}', fmt['total_num'], grand[key])
+    ws.freeze_panes(header_row + 1, 0)
+
+    data = workbook.add_worksheet('Data')
+    columns = [('No', 5, 'center'), ('No. Invoice', 30, 'text'), ('Tanggal Pesan', 13, 'date'),
+               ('Cabang', 14, 'text'), ('Region', 14, 'text'), ('Sumber Informasi', 18, 'text'),
+               ('Status', 11, 'center'), ('Total Pesanan', 15, 'num')]
+    for col, (title, width, _f) in enumerate(columns):
+        data.write(0, col, title, fmt['header'])
+        data.set_column(col, col, width)
+    for i, o in enumerate(orders, 1):
+        data.write_number(i, 0, i, fmt['center'])
+        data.write(i, 1, o['order_id'], fmt['text'])
+        order_date = o['order_date']
+        if order_date:
+            data.write_datetime(i, 2, dt.datetime(order_date.year, order_date.month, order_date.day), fmt['date'])
+        else:
+            data.write_blank(i, 2, None, fmt['date'])
+        data.write(i, 3, o['branch'], fmt['text'])
+        data.write(i, 4, o['region'], fmt['text'])
+        data.write(i, 5, o['source_label'], fmt['text'])
+        data.write(i, 6, o['order_status'], fmt['center'])
+        data.write_number(i, 7, o['total_order'], fmt['num'])
+    data.autofilter(0, 0, max(len(orders), 1), len(columns) - 1)
+    data.freeze_panes(1, 0)
+
+    workbook.close()
+    output.seek(0)
+    period = (f"{BULAN_FULL_ID[filters['month'] - 1]}{filters['year']}" if filters['month']
+              else str(filters['year']))
+    filename = f'Rekap_Pesanan_Sahabat_Aqiqah_{period}.xlsx'
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response

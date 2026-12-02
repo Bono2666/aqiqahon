@@ -574,6 +574,8 @@ class AreaSales(models.Model):
     district = models.CharField(max_length=50, null=True)
     city = models.CharField(max_length=50, null=True)
     postal_code = models.CharField(max_length=10, null=True)
+    # Pengelompokan cabang di laporan Rekap Pesanan; kosong = nama cabang.
+    region = models.CharField(max_length=50, null=True, blank=True)
     form = models.CharField(max_length=200, null=True)
     entry_date = models.DateTimeField(null=True)
     entry_by = models.CharField(max_length=50, null=True)

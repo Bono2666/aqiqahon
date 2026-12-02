@@ -230,6 +230,8 @@ class FormAreaSales(ModelForm):
         self.fields['district'].label = 'Kel/Kecamatan'
         self.fields['city'].label = 'Kota/Kabupaten'
         self.fields['postal_code'].label = 'Kode Pos'
+        self.fields['region'].label = 'Region Laporan'
+        self.fields['region'].required = False
         self.fields['address'].required = False
         self.fields['district'].required = False
         self.fields['city'].required = False
@@ -250,6 +252,8 @@ class FormAreaSales(ModelForm):
             {'class': 'form-control-sm'})
         self.fields['postal_code'].widget = forms.TextInput(
             {'class': 'form-control-sm'})
+        self.fields['region'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'placeholder': 'Kosong = nama cabang'})
 
     class Meta:
         model = AreaSales
@@ -268,6 +272,8 @@ class FormAreaSalesView(ModelForm):
         self.fields['district'].label = 'Kel/Kecamatan'
         self.fields['city'].label = 'Kota/Kabupaten'
         self.fields['postal_code'].label = 'Kode Pos'
+        self.fields['region'].label = 'Region Laporan'
+        self.fields['region'].required = False
         self.fields['area_name'].widget = forms.TextInput(
             {'class': 'form-control-sm', 'readonly': 'readonly'})
         self.fields['manager'].widget = forms.TextInput(
@@ -282,11 +288,13 @@ class FormAreaSalesView(ModelForm):
             {'class': 'form-control-sm', 'readonly': 'readonly'})
         self.fields['postal_code'].widget = forms.TextInput(
             {'class': 'form-control-sm', 'readonly': 'readonly'})
+        self.fields['region'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'readonly': 'readonly'})
 
     class Meta:
         model = AreaSales
         fields = ['area_id', 'area_name', 'manager', 'bank_account',
-                  'address', 'district', 'city', 'postal_code']
+                  'address', 'district', 'city', 'postal_code', 'region']
 
 
 class FormAreaSalesUpdate(ModelForm):
@@ -300,6 +308,8 @@ class FormAreaSalesUpdate(ModelForm):
         self.fields['district'].label = 'Kel/Kecamatan'
         self.fields['city'].label = 'Kota/Kabupaten'
         self.fields['postal_code'].label = 'Kode Pos'
+        self.fields['region'].label = 'Region Laporan'
+        self.fields['region'].required = False
         self.fields['address'].required = False
         self.fields['district'].required = False
         self.fields['city'].required = False
@@ -318,6 +328,8 @@ class FormAreaSalesUpdate(ModelForm):
             {'class': 'form-control-sm'})
         self.fields['postal_code'].widget = forms.TextInput(
             {'class': 'form-control-sm'})
+        self.fields['region'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'placeholder': 'Kosong = nama cabang'})
 
     class Meta:
         model = AreaSales

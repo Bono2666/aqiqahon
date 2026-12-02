@@ -1,0 +1,179 @@
+{% extends 'layouts/base.html' %}
+
+{% block title %} Rekap Pesanan {% endblock title %}
+
+{% block content %}
+
+{% load humanize %}
+{% load user_agents %}
+
+<style>
+    .order-recap-checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+    .order-recap-filter-label {
+        display: block;
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+        line-height: 1.25;
+    }
+    .order-recap-checks .form-check {
+        display: flex;
+        align-items: center;
+        min-height: 1.75rem;
+        padding-left: 1.5rem;
+        margin-bottom: 0;
+    }
+    .order-recap-checks .form-check .form-check-input[type=checkbox] {
+        flex-shrink: 0;
+        margin-top: 0 !important;
+    }
+    .order-recap-checks .form-check-label {
+        font-size: 0.8rem;
+        line-height: 1.25;
+        margin: 0;
+    }
+    .order-recap-table td, .order-recap-table th {
+        padding-top: 0.45rem;
+        padding-bottom: 0.45rem;
+    }
+    .order-recap-table .subtotal td {
+        background-color: #FFF8E1;
+    }
+    .order-recap-table .region-cell {
+        vertical-align: middle;
+        border-right: 1px solid #e9ecef;
+    }
+</style>
+
+<div class="container-fluid py-0">
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-6 p-4 {% if request|is_mobile %}z-index-0{% endif %}">
+                <div class="row mb-4">
+                    <div class="col-12 col-md-6 d-flex align-items-center">
+                        <h4 class="mb-0">Rekap Pesanan</h4>
+                    </div>
+                    <div class="col-12 col-md-6 text-md-end mt-2 mt-md-0">
+                        <a class="btn btn-sm bg-gradient-success text-white mb-0" href="{% url 'order-recap-export-excel' %}?{{ export_query }}">
+                            <i class="fas fa-file-excel"></i>&nbsp;&nbsp;Export Excel
+                        </a>
+                    </div>
+                </div>
+
+                <form method="get" id="order-recap-form" class="mb-4">
+                    <div class="row align-items-start">
+                        <div class="col-6 col-md-2 mb-3">
+                            <label class="form-control-label order-recap-filter-label" for="year">Tahun Pesan</label>
+                            <select id="year" name="year" class="form-control form-select-sm auto-submit">
+                                {% for y in years %}
+                                <option value="{{ y }}" {% if y == filters.year %}selected{% endif %}>{{ y }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-2 mb-3">
+                            <label class="form-control-label order-recap-filter-label" for="month">Bulan Pesan</label>
+                            <select id="month" name="month" class="form-control form-select-sm auto-submit">
+                                <option value="all" {% if not filters.month %}selected{% endif %}>Semua Bulan</option>
+                                {% for no, name in months %}
+                                <option value="{{ no }}" {% if no == filters.month %}selected{% endif %}>{{ name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-8 mb-3">
+                            <label class="form-control-label order-recap-filter-label">Status Pesanan</label>
+                            <div class="order-recap-checks">
+                                {% for status in status_options %}
+                                <div class="form-check">
+                                    <input class="form-check-input auto-submit" type="checkbox" name="status" value="{{ status }}" id="status-{{ status }}" {% if status in filters.statuses %}checked{% endif %}>
+                                    <label class="form-check-label" for="status-{{ status }}">{{ status }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label class="form-control-label order-recap-filter-label">Sumber Informasi</label>
+                            <div class="order-recap-checks">
+                                {% for value, label in source_options %}
+                                <div class="form-check">
+                                    <input class="form-check-input auto-submit" type="checkbox" name="source" value="{{ value }}" id="source-{{ forloop.counter }}" {% if value in filters.sources %}checked{% endif %}>
+                                    <label class="form-check-label" for="source-{{ forloop.counter }}">{{ label }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <h6 class="mb-3">Total Pesanan per Region &amp; Sumber Informasi &mdash; {{ period_label }}</h6>
+                <div class="card-body px-0 pt-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0 order-recap-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Region</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Sumber Informasi</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Jumlah Pesanan</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2 text-end">Total Pesanan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for region in regions %}
+                                {% for line in region.lines %}
+                                <tr>
+                                    {% if forloop.first %}
+                                    <td class="region-cell" rowspan="{{ region.lines|length }}"><h6 class="mb-0 text-sm">{{ region.name }}</h6></td>
+                                    {% endif %}
+                                    <td class="text-sm ps-2">{{ line.label }}</td>
+                                    <td class="text-sm text-end">{{ line.count|intcomma }}</td>
+                                    <td class="text-sm text-end">{{ line.total|intcomma }}</td>
+                                </tr>
+                                {% endfor %}
+                                <tr class="subtotal">
+                                    <td colspan="2"><h6 class="mb-0 text-sm">Total {{ region.name }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ region.count|intcomma }}</h6></td>
+                                    <td><h6 class="mb-0 text-sm text-end">{{ region.total|intcomma }}</h6></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-sm text-secondary">Tidak ada cabang.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% if regions %}
+                            <tfoot>
+                                <tr>
+                                    <th colspan="2" class="text-sm">GRAND TOTAL</th>
+                                    <th class="text-sm text-end">{{ grand.count|intcomma }}</th>
+                                    <th class="text-sm text-end">{{ grand.total|intcomma }}</th>
+                                </tr>
+                            </tfoot>
+                            {% endif %}
+                        </table>
+                    </div>
+                    <p class="text-xs text-secondary mt-3 mb-0">
+                        Periode berdasarkan tanggal pesan. Total Pesanan diambil dari nilai total pada setiap pesanan.
+                        Region diatur di Master Cabang (kolom Region Laporan); cabang tanpa region tampil dengan nama cabangnya.
+                        File Excel berisi sheet Rekap dan sheet Data dengan rincian setiap pesanan.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock content %}
+
+{% block javascripts %}
+<script>
+    (function () {
+        var form = document.getElementById('order-recap-form');
+        var inputs = form.querySelectorAll('.auto-submit');
+        for (var i = 0; i < inputs.length; i++) {
+            inputs[i].addEventListener('change', function () { form.submit(); });
+        }
+    })();
+</script>
+{% endblock javascripts %}

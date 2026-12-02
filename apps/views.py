@@ -216,6 +216,10 @@ def dashboard(request):
                 menu_olahan_counter[val] = menu_olahan_counter.get(val, 0) + (op.package.box * op.quantity)
         if op.rice:
             menu_olahan_counter[op.rice] = menu_olahan_counter.get(op.rice, 0) + (op.package.box * op.quantity)
+        snack_boxes = (op.package.box if op.package.box > 0 else 1) * op.quantity
+        for snack in op.snack_list:
+            snack_label = 'Snack ' + snack
+            menu_olahan_counter[snack_label] = menu_olahan_counter.get(snack_label, 0) + snack_boxes
     recap_menu_olahan = [{'name': k, 'count': v + box_paket_lookup.get(k, 0)} for k, v in sorted(menu_olahan_counter.items()) if v > 0 or box_paket_lookup.get(k, 0) > 0]
 
     dekorasi_per_order = order_packages.filter(
@@ -1948,6 +1952,41 @@ def _save_package_areas(package, request):
     package.areas.set(AreaSales.objects.filter(area_id__in=area_ids))
 
 
+SNACK_MAX_CHOICES = 4
+
+
+def _snack_options(package):
+    """Pilihan snack (master Perlengkapan tipe Snack) untuk paket snack box."""
+    if package is None or not getattr(package, 'snack_box', False):
+        return None
+    return Equipment.objects.filter(tipe='Snack').order_by('equipment_id')
+
+
+def _posted_snacks(request, package):
+    """Snack yang dipilih di form (maksimum SNACK_MAX_CHOICES), dipisah koma."""
+    options = _snack_options(package)
+    if options is None:
+        return None
+    valid = set(options.values_list('equipment_name', flat=True))
+    picked = []
+    for name in request.POST.getlist('snacks'):
+        if name in valid and name not in picked:
+            picked.append(name)
+    return ', '.join(picked[:SNACK_MAX_CHOICES]) or None
+
+
+def _snack_error(request, package):
+    """Pesan error jika paket snack box tidak dipilih tepat SNACK_MAX_CHOICES snack."""
+    options = _snack_options(package)
+    if options is None:
+        return None
+    valid = set(options.values_list('equipment_name', flat=True))
+    picked = {name for name in request.POST.getlist('snacks') if name in valid}
+    if len(picked) != SNACK_MAX_CHOICES:
+        return 'Pilih tepat %d snack untuk paket snack box (baru %d dipilih).' % (SNACK_MAX_CHOICES, len(picked))
+    return None
+
+
 @login_required(login_url='/login/')
 @role_required(allowed_roles='PACKAGE')
 def package_index(request):
@@ -1982,6 +2021,7 @@ def package_add(request):
             new.type = request.POST.get('type')
             new.active = True if request.POST.get('active') else False
             new.promo = True if request.POST.get('promo') else False
+            new.snack_box = True if request.POST.get('snack_box') else False
             goat_type_id = request.POST.get('goat_type')
             if goat_type_id:
                 new.goat_type_id = goat_type_id
@@ -4048,6 +4088,7 @@ def package_update(request, _id):
             else:
                 update.dashboard = None
             update.male_price = request.POST.get('male_price')
+            update.snack_box = True if request.POST.get('snack_box') else False
             update.female_price = request.POST.get('female_price')
             update.save()
             _save_package_areas(update, request)
@@ -4159,6 +4200,7 @@ def package_duplicate(request):
         goat_type=original.goat_type,
         goat_type2=original.goat_type2,
         dashboard=original.dashboard,
+        snack_box=original.snack_box,
         entry_date=now,
         entry_by=user_id,
         update_date=now,
@@ -4928,6 +4970,9 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
 
     if request.POST:
         form = FormOrderPackage(request.POST)
+        snack_error = _snack_error(request, selected_package)
+        if snack_error:
+            form.add_error(None, snack_error)
         up = []
 
         if form.is_valid():
@@ -4995,6 +5040,7 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
             package.bag = request.POST.get('bag')
             package.souvenir = request.POST.get('souvenir')
             package.beverage = request.POST.get('beverages')
+            package.snacks = _posted_snacks(request, selected_package)
             package.unit_price = selected_package.male_price if _type == 'Jantan' else selected_package.female_price
             package.extra_price = ((extra_price_sub + extra_price_side1 + extra_price_side2 +
                                    extra_price_side3 + extra_price_side4 + extra_price_side5 + extra_price_rice + extra_price_bag + extra_price_box + extra_price_beverage) * ((selected_package.box if selected_package.box > 0 else 1) * int(request.POST.get('quantity')))) + (extra_price_main * int(request.POST.get('quantity')))
@@ -5121,6 +5167,9 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
         'souvenir_order': souvenir_order,
         'last_package': last_package,
         'selected_package': selected_package,
+        'snack_options': _snack_options(selected_package),
+        'selected_snacks': request.POST.getlist('snacks'),
+        'snack_max': SNACK_MAX_CHOICES,
         'order_id': _id,
         'child': child,
         'msg': msg,
@@ -5130,6 +5179,8 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
 
 def order_cs_package_add(request, _id, _cat, _pack, _type):
     package = Package.objects.get(package_id=_pack)
+    if request.POST and _snack_error(request, package):
+        return HttpResponseRedirect(reverse('order-view', args=[_id, _cat, _pack, _type, 'add']))
     if request.POST:
         up = []
 
@@ -5197,6 +5248,7 @@ def order_cs_package_add(request, _id, _cat, _pack, _type):
             bag=request.POST.get('bag'),
             souvenir=request.POST.get('souvenir'),
             beverage=request.POST.get('beverage'),
+            snacks=_posted_snacks(request, package),
             unit_price=package.male_price if _type == 'Jantan' else package.female_price,
             extra_price=((extra_price_sub + extra_price_side1 + extra_price_side2 +
                          extra_price_side3 + extra_price_side4 + extra_price_side5 + extra_price_rice + extra_price_bag + extra_price_box + extra_price_beverage) * ((Package.objects.get(package_id=_pack).box if Package.objects.get(package_id=_pack).box > 0 else 1) * int(request.POST.get('quantity')))) + (extra_price_main * int(request.POST.get('quantity'))),
@@ -5287,6 +5339,9 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
 
     if request.POST:
         form = FormOrderPackage(request.POST, instance=package)
+        snack_error = _snack_error(request, selected_package)
+        if snack_error:
+            form.add_error(None, snack_error)
         up = []
 
         if form.is_valid():
@@ -5353,6 +5408,7 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
             package.bag = request.POST.get('bag')
             package.souvenir = request.POST.get('souvenir')
             package.beverage = request.POST.get('beverages')
+            package.snacks = _posted_snacks(request, selected_package)
             package.unit_price = selected_package.male_price if _type == 'Jantan' else selected_package.female_price
             package.extra_price = ((extra_price_sub + extra_price_side1 + extra_price_side2 +
                                    extra_price_side3 + extra_price_side4 + extra_price_side5 + extra_price_rice + extra_price_bag + extra_price_box + extra_price_beverage) * ((selected_package.box if selected_package.box > 0 else 1) * int(request.POST.get('quantity')))) + (extra_price_main * int(request.POST.get('quantity')))
@@ -5499,6 +5555,9 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
         'souvenirs': souvenirs,
         'souvenir_order': souvenir_order,
         'selected_package': selected_package,
+        'snack_options': _snack_options(selected_package),
+        'selected_snacks': request.POST.getlist('snacks') if request.POST else package.snack_list,
+        'snack_max': SNACK_MAX_CHOICES,
         'order_id': _id,
         'msg': msg,
     }
@@ -5514,6 +5573,8 @@ def order_package_cs_update(request, _id, _cat, _pack, _type):
             "SELECT apps_addon.equipment_id, equipment_name, extra_price, q_addon.equipment_id, q_addon.quantity FROM apps_equipment INNER JOIN apps_addon ON apps_equipment.equipment_id = apps_addon.equipment_id LEFT JOIN (SELECT * FROM apps_orderpackageaddon WHERE order_id = '" + str(_id) + "' AND package_id = '" + str(_pack) + "') AS q_addon ON apps_addon.equipment_id = q_addon.equipment_id WHERE apps_addon.package_id = '" + str(_pack) + "' ORDER BY equipment_name")
         addons = cursor.fetchall()
 
+    if request.POST and _snack_error(request, selected_package):
+        return HttpResponseRedirect(reverse('order-view', args=[_id, _cat, _pack, _type, str(package.id)]))
     if request.POST:
         up = []
 
@@ -5578,6 +5639,7 @@ def order_package_cs_update(request, _id, _cat, _pack, _type):
         package.bag = request.POST.get('bag')
         package.souvenir = request.POST.get('souvenir')
         package.beverage = request.POST.get('beverage')
+        package.snacks = _posted_snacks(request, selected_package)
         package.unit_price = selected_package.male_price if _type == 'Jantan' else selected_package.female_price
         package.extra_price = ((extra_price_sub + extra_price_side1 + extra_price_side2 +
                                extra_price_side3 + extra_price_side4 + extra_price_side5 + extra_price_rice + extra_price_bag + extra_price_box + extra_price_beverage) * ((selected_package.box if selected_package.box > 0 else 1) * int(request.POST.get('quantity')))) + (extra_price_main * int(request.POST.get('quantity')))
@@ -6286,6 +6348,9 @@ def order_view(request, _id, _cat, _pack, _type, _crud):
         'category': category,
         'packages': packages,
         'packages_upd': packages_upd,
+        'snack_options': _snack_options(selected_package),
+        'selected_snacks': upd_package.snack_list if upd_package else [],
+        'snack_max': SNACK_MAX_CHOICES,
         'main_cuisines': main_cuisines,
         'sub_cuisines': sub_cuisines,
         'side_cuisines1': side_cuisines1,
@@ -6904,6 +6969,9 @@ def order_invoice(request, _id):
         if row_sides or str_box:
             desc_lines.append(' - '.join(row_sides) + str_box)
 
+        if pkg.snacks:
+            desc_lines.append(f"Snack: {pkg.snacks}")
+
         if pkg.upgrade:
             desc_lines.append(f"Up: {pkg.upgrade}")
 
@@ -7437,6 +7505,9 @@ def order_bap(request, _id):
         if row_sides or str_box:
             desc_lines.append(' - '.join(row_sides) + str_box)
 
+        if pkg.snacks:
+            desc_lines.append(f"Snack: {pkg.snacks}")
+
         if pkg.upgrade:
             desc_lines.append(f"Up: {pkg.upgrade}")
 
@@ -7876,6 +7947,12 @@ def order_checklist(request, _id):
             pdf_file.drawString(140, y + 5, package[i].side_cuisine5)
             y -= 5
             pdf_file.line(35, y, page_width - 35, y)
+        for snack in package[i].snack_list:
+            y -= 20
+            pdf_file.rect(40, y, 80, 15, stroke=True)
+            pdf_file.drawString(140, y + 5, 'Snack: ' + snack)
+            y -= 5
+            pdf_file.line(35, y, page_width - 35, y)
 
         other = Other.objects.filter(
             package_id=package[i].package_id)
@@ -8080,6 +8157,8 @@ def jadwal_events(request):
                     desc_items.append(f"Box ({pkg.box_type})")
                 if pkg.upgrade:
                     desc_items.append(f"Up: {pkg.upgrade}")
+                if pkg.snacks:
+                    desc_items.append(f"Snack: {pkg.snacks}")
                 if pkg.beverage:
                     desc_items.append(f"Minuman: {pkg.beverage}")
                 if pkg.souvenir:
@@ -8348,6 +8427,8 @@ def jadwal_export_excel(request):
                 desc_items.append(f"Box ({pkg.box_type})")
             if pkg.upgrade:
                 desc_items.append(f"Up: {pkg.upgrade}")
+            if pkg.snacks:
+                desc_items.append(f"Snack: {pkg.snacks}")
             if pkg.beverage:
                 desc_items.append(f"Minuman: {pkg.beverage}")
             if pkg.souvenir:
@@ -8485,6 +8566,8 @@ def jadwal_print_daily(request):
                 desc_items.append(f"Box ({pkg.box_type})")
             if pkg.upgrade:
                 desc_items.append(f"Up: {pkg.upgrade}")
+            if pkg.snacks:
+                desc_items.append(f"Snack: {pkg.snacks}")
             if pkg.beverage:
                 desc_items.append(f"Minuman: {pkg.beverage}")
             if pkg.souvenir:

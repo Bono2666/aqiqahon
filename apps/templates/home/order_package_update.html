@@ -244,6 +244,7 @@
                                 </div>
                                 {% endif %}
                             </div>
+                            {% include 'includes/snack_picker.html' with picked=selected_snacks prefix='upd-' %}
                             <div class="row">
                                 {% if bags %}
                                 <div class="col-md-6">

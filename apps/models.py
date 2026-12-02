@@ -63,6 +63,7 @@ class Equipment(models.Model):
         ('Masakan', 'Masakan'),
         ('Olahan Dan Pendamping', 'Olahan Dan Pendamping'),
         ('Box Paket', 'Box Paket'),
+        ('Snack', 'Snack'),
     ]
 
     equipment_id = models.CharField(max_length=50, primary_key=True)
@@ -176,6 +177,8 @@ class Package(models.Model):
     dashboard     = models.ForeignKey(Dashboard, on_delete=models.SET_NULL, null=True, blank=True)
     # Cabang tempat paket berlaku. Kosong = berlaku untuk semua cabang.
     areas = models.ManyToManyField('AreaSales', blank=True, related_name='packages')
+    # Paket berisi snack box: pemesan memilih snack (master Perlengkapan tipe Snack).
+    snack_box = models.BooleanField(default=False)
     entry_date = models.DateTimeField(null=True)
     entry_by = models.CharField(max_length=50, null=True)
     update_date = models.DateTimeField(null=True, blank=True)
@@ -935,6 +938,8 @@ class OrderPackage(models.Model):
     # supaya laporan lama tidak berubah ketika master harga diubah.
     cooking_price = models.DecimalField(
         max_digits=12, decimal_places=0, null=True, blank=True)
+    # Pilihan snack box (maksimum 4), dipisah koma.
+    snacks = models.CharField(max_length=255, null=True, blank=True)
     entry_date = models.DateTimeField(null=True)
     entry_by = models.CharField(max_length=50, null=True)
     update_date = models.DateTimeField(
@@ -946,6 +951,10 @@ class OrderPackage(models.Model):
             models.UniqueConstraint(
                 fields=['order', 'package'], name='unique_order_package')
         ]
+
+    @property
+    def snack_list(self):
+        return [s.strip() for s in (self.snacks or '').split(',') if s.strip()]
 
     def save(self, *args, **kwargs):
         self.total_price = (Decimal(self.quantity) *

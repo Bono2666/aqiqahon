@@ -1,0 +1,67 @@
+{% comment %}
+Pilihan snack box. Variabel: snack_options, snack_max, picked (daftar snack terpilih), prefix (unik per form).
+Wajib dipilih tepat snack_max snack: dicek di browser (setCustomValidity) dan di server (_snack_error).
+{% endcomment %}
+{% if snack_options %}
+<div class="row">
+    <div class="col-12">
+        <div class="form-group shadow-none mb-0 snack-group" data-max="{{ snack_max }}">
+            <label class="mb-1">Pilihan Snack Box
+                <span class="text-xs text-secondary fw-normal">(1 box isi {{ snack_max }} menu, wajib pilih {{ snack_max }}: <span class="snack-count">0</span>/{{ snack_max }})</span>
+            </label>
+            <div class="d-flex flex-wrap" style="gap: 0.25rem 1.25rem;">
+                {% for snack in snack_options %}
+                <div class="form-check mb-0" style="min-width: 9.5rem;">
+                    <input class="form-check-input snack-check" type="checkbox" name="snacks" value="{{ snack.equipment_name }}" id="{{ prefix }}snack-{{ snack.equipment_id }}" {% if snack.equipment_name in picked %}checked{% endif %}>
+                    <label class="form-check-label" for="{{ prefix }}snack-{{ snack.equipment_id }}">{{ snack.equipment_name }}</label>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="text-xs text-danger snack-warning d-none">Sudah {{ snack_max }} snack. Hapus centang salah satu untuk mengganti pilihan.</div>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        if (window.__snackPickerReady) return;
+        window.__snackPickerReady = true;
+
+        function refresh(group) {
+            var max = parseInt(group.dataset.max, 10) || 4;
+            var count = group.querySelectorAll('.snack-check:checked').length;
+            var label = group.querySelector('.snack-count');
+            if (label) label.textContent = count;
+            // Form tidak bisa disimpan sebelum tepat {max} snack dipilih.
+            var first = group.querySelector('.snack-check');
+            if (first) {
+                first.setCustomValidity(count === max ? '' : 'Pilih ' + max + ' snack (baru ' + count + ' dipilih).');
+            }
+        }
+
+        document.addEventListener('change', function (event) {
+            var input = event.target;
+            if (!input.classList || !input.classList.contains('snack-check')) return;
+            var group = input.closest('.snack-group');
+            if (!group) return;
+            var max = parseInt(group.dataset.max, 10) || 4;
+            var warning = group.querySelector('.snack-warning');
+            if (input.checked && group.querySelectorAll('.snack-check:checked').length > max) {
+                input.checked = false;
+                if (warning) warning.classList.remove('d-none');
+            } else if (warning) {
+                warning.classList.add('d-none');
+            }
+            refresh(group);
+        });
+
+        function refreshAll() {
+            document.querySelectorAll('.snack-group').forEach(refresh);
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', refreshAll);
+        } else {
+            refreshAll();
+        }
+    })();
+</script>
+{% endif %}

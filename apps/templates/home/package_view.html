@@ -194,6 +194,15 @@
                                 </div>
                             </div>
                             <div class="row">
+                                <div class="col-12 mb-3">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="snack_box" id="id-snack-box" {% if crud == 'view' %}disabled{% endif %} {% if data.snack_box %}checked{% endif %}>
+                                        <label class="form-check-label" for="id-snack-box">Pakai Snack Box</label>
+                                    </div>
+                                    <p class="text-xs text-secondary mb-0">Jika dicentang, pemesan memilih maksimal 4 snack (master Perlengkapan tipe Snack) saat memesan paket ini.</p>
+                                </div>
+                            </div>
+                            <div class="row">
                                 <div class="col-12">
                                     <label class="form-control-label">Cabang</label>
                                     {% if crud == 'update' %}

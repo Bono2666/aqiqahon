@@ -1980,6 +1980,17 @@ def _posted_snacks(request, package):
     return ', '.join(picked[:SNACK_MAX_CHOICES]) or None
 
 
+def _form_error_text(form):
+    """Pesan error form sebagai teks biasa (tanpa label teknis seperti __all__)."""
+    messages = list(form.non_field_errors())
+    for name, errors in form.errors.items():
+        if name == '__all__':
+            continue
+        label = form.fields[name].label if name in form.fields else name
+        messages.extend('%s: %s' % (label, error) for error in errors)
+    return ' '.join(messages)
+
+
 def _snack_error(request, package):
     """Pesan error jika paket snack box tidak dipilih tepat SNACK_MAX_CHOICES snack."""
     options = _snack_options(package)
@@ -4974,7 +4985,16 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
     souvenir_order = ''
 
     if request.POST:
-        form = FormOrderPackage(request.POST)
+        if selected_package is None and _cat == '0' and last_package:
+            # Tidak menambah paket lagi: lanjut ke konfirmasi pesanan.
+            return HttpResponseRedirect(reverse('order-confirm-update', args=[_id]))
+        # Kiriman ulang paket yang sama (klik dua kali / tombol Back) memperbarui
+        # paket yang sudah ada, bukan membuat duplikat.
+        existing_package = OrderPackage.objects.filter(
+            order_id=_id, package_id=_pack).first() if selected_package else None
+        form = FormOrderPackage(request.POST, instance=existing_package)
+        if selected_package is None:
+            form.add_error(None, 'Silakan pilih kategori dan paket terlebih dahulu.')
         snack_error = _snack_error(request, selected_package)
         if snack_error:
             form.add_error(None, snack_error)
@@ -5145,7 +5165,7 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
     else:
         form = FormOrderPackage(initial={'order': _id})
 
-    msg = form.errors
+    msg = _form_error_text(form)
     context = {
         'form': form,
         'data': order,
@@ -5526,7 +5546,7 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
     else:
         form = FormOrderPackage(instance=package)
 
-    msg = form.errors
+    msg = _form_error_text(form)
     context = {
         'form': form,
         'data': package,

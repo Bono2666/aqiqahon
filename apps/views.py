@@ -4668,7 +4668,14 @@ def customer_detail_delete(request, _id):
 
 
 def order_add(request, _reg):
-    num = _reg.split('/')[1] if '/' in _reg else '0'
+    # URL: order/new/<cabang>/ atau order/new/<cabang>/<nomor urut>/ (tujuan form setelah dibuka).
+    parts = [p for p in _reg.split('/') if p]
+    reg = parts[0] if parts else _reg
+    num = parts[1] if len(parts) > 1 and parts[1].isdigit() else '0'
+
+    if num != '0' and not request.POST:
+        # Dibuka ulang lewat refresh/Back: mulai lagi dari form baru dengan nomor baru.
+        return HttpResponseRedirect(reverse('order-add', args=[reg]))
 
     if num == '0':
         try:
@@ -4686,14 +4693,14 @@ def order_add(request, _reg):
             _no.save()
             num = _no.seq_number
 
-        _id = 'INV-1' + format_no + '/' + _reg.upper() + '/SA/' + str(datetime.datetime.now().strftime('%m')) + \
+        _id = 'INV-1' + format_no + '/' + reg.upper() + '/SA/' + str(datetime.datetime.now().strftime('%m')) + \
             '/' + str(datetime.datetime.now().year)
 
     if request.POST:
         form = FormOrder(request.POST)
         if form.is_valid():
             order = form.save(commit=False)
-            order.regional_id = _reg.split('/')[0]
+            order.regional_id = reg
             order.seq_number = num
             order.save()
 
@@ -4705,7 +4712,7 @@ def order_add(request, _reg):
     context = {
         'form': form,
         'crud': 'add',
-        'reg': _reg+'/'+str(num),
+        'reg': reg + '/' + str(num),
         'msg': msg,
     }
     return render(request, 'home/order_add.html', context)

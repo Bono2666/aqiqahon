@@ -7,6 +7,18 @@
 {% load humanize %}
 {% load user_agents %}
 
+<style>
+    .page-link.active,
+    .active > .page-link,
+    .pagination .page-item.active .page-link {
+        background: #ff8c42 !important;
+        background-image: none !important;
+        border-color: #ff8c42 !important;
+        color: #fff !important;
+        box-shadow: 0 3px 3px 0 rgba(0, 0, 0, 0.14), 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
+    }
+</style>
+
 <!-- Page content -->
 <div class="container-fluid py-0">
     <div class="row">
@@ -29,6 +41,15 @@
                         {% else %}
                         <a class="btn btn-sm bg-gradient-primary mb-0 {% if not btn.add and not request.user.is_superuser %}disabled{% endif %}" href="{% url 'package-add' %}"><i class="fas fa-plus"></i>&nbsp;&nbsp;Buat Paket Baru</a>
                         {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-12 col-md-6">
+                        <form method="get" id="search-form">
+                            <div class="input-group input-group-outline">
+                                <input type="text" name="search" id="search-input" class="form-control form-control-sm" placeholder="Cari ID paket, nama paket, kategori, atau cabang" value="{{ search_query }}" autocomplete="off">
+                            </div>
+                        </form>
                     </div>
                 </div>
                 <div class="card-body px-0 pt-0 pb-2">
@@ -79,10 +100,15 @@
                                         <h6 class="mb-0 text-sm text-end">{{ item.female_price|intcomma }}</h6>
                                     </td>
                                 </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-sm text-secondary py-3">Tidak ada data</td>
+                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% include 'includes/pagination.html' with label='paket' %}
                 </div>
             </div>
         </div>
@@ -134,19 +160,41 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
     $(document).ready( function () {
-        $('#myTable').DataTable({
-            'language': {
-                'search': 'Cari: ',
-                'info': 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
-                'lengthMenu': 'Tampilkan _MENU_ data',
-                'infoEmpty': '',
-                'zeroRecords': 'Tidak ada data',
-                'paginate': {
-                    'next': 'Selanjutnya',
-                    'previous': 'Sebelumnya'
+        const searchForm = document.getElementById('search-form');
+        const searchInput = document.getElementById('search-input');
+        const searchFocusStorageKey = 'package-index-search-focus';
+        let searchTimer;
+
+        if (searchForm && searchInput) {
+            const savedFocusState = sessionStorage.getItem(searchFocusStorageKey);
+            if (savedFocusState) {
+                try {
+                    const parsedState = JSON.parse(savedFocusState);
+                    if (parsedState.value === searchInput.value) {
+                        searchInput.focus();
+                        const cursorPosition = typeof parsedState.cursorPosition === 'number'
+                            ? parsedState.cursorPosition
+                            : searchInput.value.length;
+                        searchInput.setSelectionRange(cursorPosition, cursorPosition);
+                    }
+                } catch (error) {
+                    console.warn('Failed to restore search focus state', error);
                 }
+                sessionStorage.removeItem(searchFocusStorageKey);
             }
-        });
+
+            // Cari otomatis setelah berhenti mengetik; hasil selalu mulai dari halaman 1.
+            searchInput.addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(function () {
+                    sessionStorage.setItem(searchFocusStorageKey, JSON.stringify({
+                        value: searchInput.value,
+                        cursorPosition: searchInput.selectionStart
+                    }));
+                    searchForm.submit();
+                }, 350);
+            });
+        }
 
         $(document).on('click', 'tbody tr', function(e) {
             if ($(e.target).closest('.context-menu').length) return;
@@ -155,11 +203,6 @@
                 window.location = href;
             }
         });
-
-        let btn = document.getElementsByClassName('paginate_button');
-        for (const button of btn) {
-            button.classList.add('border-radius-top-start-circle', 'border-radius-bottom-end-circle', 'border-radius-top-end-circle', 'border-radius-bottom-start-circle');
-        }
     });
 
     let btn_menu = document.getElementById('dropdownTable');

@@ -101,36 +101,7 @@
                             </tbody>
                         </table>
                     </div>
-                    {% if page_obj and page_obj.paginator.count %}
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center px-3 pt-3 gap-3">
-                        <div class="text-sm text-secondary">
-                            Menampilkan {{ page_obj.start_index }} sampai {{ page_obj.end_index }} dari {{ page_obj.paginator.count }} data
-                        </div>
-                        <nav aria-label="Pagination customer">
-                            <ul class="pagination pagination-sm mb-0">
-                                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
-                                    <a class="page-link" href="{% if page_obj.has_previous %}?{{ pagination_query }}page=1{% else %}javascript:void(0){% endif %}" title="Halaman pertama">&laquo;</a>
-                                </li>
-                                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
-                                    <a class="page-link" href="{% if page_obj.has_previous %}?{{ pagination_query }}page={{ page_obj.previous_page_number }}{% else %}javascript:void(0){% endif %}">&lt;</a>
-                                </li>
-                                {% for num in page_obj.paginator.page_range %}
-                                    {% if num >= page_obj.number|add:-2 and num <= page_obj.number|add:2 %}
-                                    <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                                        <a class="page-link {% if page_obj.number == num %}text-white border-0{% endif %}" {% if page_obj.number == num %}style="background: #ff8c42 !important; background-image: none !important; color: #fff !important; border-color: #ff8c42 !important;"{% endif %} href="?{{ pagination_query }}page={{ num }}">{{ num }}</a>
-                                    </li>
-                                    {% endif %}
-                                {% endfor %}
-                                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
-                                    <a class="page-link" href="{% if page_obj.has_next %}?{{ pagination_query }}page={{ page_obj.next_page_number }}{% else %}javascript:void(0){% endif %}">&gt;</a>
-                                </li>
-                                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
-                                    <a class="page-link" href="{% if page_obj.has_next %}?{{ pagination_query }}page={{ page_obj.paginator.num_pages }}{% else %}javascript:void(0){% endif %}" title="Halaman terakhir">&raquo;</a>
-                                </li>
-                            </ul>
-                        </nav>
-                    </div>
-                    {% endif %}
+                    {% include 'includes/pagination.html' with label='customer' %}
                 </div>
             </div>
         </div>

@@ -2033,10 +2033,23 @@ def _snack_error(request, package):
 @login_required(login_url='/login/')
 @role_required(allowed_roles='PACKAGE')
 def package_index(request):
-    packages = Package.objects.all().prefetch_related('areas')
+    search_query = _get_search_query(request)
+    packages = Package.objects.select_related('category').prefetch_related('areas').order_by('package_id')
+    if search_query:
+        packages = packages.filter(
+            Q(package_id__icontains=search_query) |
+            Q(package_name__icontains=search_query) |
+            Q(category__category_name__icontains=search_query) |
+            Q(areas__area_name__icontains=search_query)
+        ).distinct()
+
+    page_obj = _paginate_queryset(request, packages)
 
     context = {
-        'data': packages,
+        'data': page_obj.object_list,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'pagination_query': _get_pagination_query(request),
         'notif': order_notification(request),
         'segment': 'package',
         'group_segment': 'master',

@@ -27,6 +27,7 @@ from . import host
 from django.core.paginator import Paginator
 from PyPDF2 import PdfMerger
 from django.conf import settings
+from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from xhtml2pdf import pisa
 from django.template.loader import get_template
@@ -640,7 +641,8 @@ def auth_update(request, _id, _menu):
 
         return HttpResponseRedirect(reverse('user-view', args=[_id, ]))
 
-    return render(request, 'home/user_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('user-view', args=[_id, ]))
 
 
 # Delete Auth
@@ -914,7 +916,8 @@ def promo_detail_update(request, _id):
             Order.objects.filter(promo_detail=promo_detail).update(promo=promo_detail.gift)
         return HttpResponseRedirect(reverse('promo-view', args=[promo_detail.promo_id, ]))
 
-    return render(request, 'home/promo_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('promo-view', args=[promo_detail.promo_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3767,7 +3770,8 @@ def package_maincuisine_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-view', args=[_id, ]))
 
-    return render(request, 'home/package_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3783,7 +3787,8 @@ def package_subcuisine_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-subcuisine-view', args=[_id, ]))
 
-    return render(request, 'home/package_subcuisine_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-subcuisine-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3798,7 +3803,8 @@ def package_sidecuisine1_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-sidecuisine1-view', args=[_id, ]))
 
-    return render(request, 'home/package_sidecuisine1_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-sidecuisine1-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3813,7 +3819,8 @@ def package_sidecuisine2_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-sidecuisine2-view', args=[_id, ]))
 
-    return render(request, 'home/package_sidecuisine2_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-sidecuisine2-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3828,7 +3835,8 @@ def package_sidecuisine3_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-sidecuisine3-view', args=[_id, ]))
 
-    return render(request, 'home/package_sidecuisine3_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-sidecuisine3-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3843,7 +3851,8 @@ def package_sidecuisine4_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-sidecuisine4-view', args=[_id, ]))
 
-    return render(request, 'home/package_sidecuisine4_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-sidecuisine4-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3858,7 +3867,8 @@ def package_sidecuisine5_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-sidecuisine5-view', args=[_id, ]))
 
-    return render(request, 'home/package_sidecuisine5_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-sidecuisine5-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3873,7 +3883,8 @@ def package_rice_update(request, _id, _cuisine):
 
         return HttpResponseRedirect(reverse('package-rice-view', args=[_id, ]))
 
-    return render(request, 'home/package_rice_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-rice-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3888,7 +3899,8 @@ def package_beverage_update(request, _id, _eq):
 
         return HttpResponseRedirect(reverse('package-beverage-view', args=[_id, ]))
 
-    return render(request, 'home/package_beverage_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-beverage-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3903,7 +3915,8 @@ def package_bag_update(request, _id, _eq):
 
         return HttpResponseRedirect(reverse('package-bag-view', args=[_id, ]))
 
-    return render(request, 'home/package_bag_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-bag-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3918,7 +3931,8 @@ def package_box_update(request, _id, _eq):
 
         return HttpResponseRedirect(reverse('package-box-view', args=[_id, ]))
 
-    return render(request, 'home/package_box_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-box-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3933,7 +3947,8 @@ def package_souvenir_update(request, _id, _eq):
 
         return HttpResponseRedirect(reverse('package-souvenirs-view', args=[_id, ]))
 
-    return render(request, 'home/package_souvenir_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-souvenirs-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3948,7 +3963,8 @@ def package_other_update(request, _id, _eq):
 
         return HttpResponseRedirect(reverse('package-other-view', args=[_id, ]))
 
-    return render(request, 'home/package_other_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-other-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -3962,7 +3978,8 @@ def package_addon_update(request, _id, _eq):
 
         return HttpResponseRedirect(reverse('package-addon-view', args=[_id, ]))
 
-    return render(request, 'home/package_addon_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('package-addon-view', args=[_id, ]))
 
 
 @login_required(login_url='/login/')
@@ -4828,16 +4845,22 @@ def customer_detail_update(request, _id, _child):
 
         return HttpResponseRedirect(reverse('customer-view', args=[_id, '0']))
 
-    return render(request, 'home/customer_view.html')
+    # Dibuka lewat GET (refresh/Back/link langsung): kembali ke halaman daftarnya.
+    return HttpResponseRedirect(reverse('customer-view', args=[_id, '0']))
 
 
 @login_required(login_url='/login/')
 @role_required(allowed_roles='CUSTOMER')
 def customer_detail_delete(request, _id):
-    detail = CustomerDetail.objects.get(id=_id)
+    detail = CustomerDetail.objects.filter(id=_id).first()
+    if detail is None:
+        # Sudah terhapus (refresh/Back): kembali ke daftar customer.
+        return HttpResponseRedirect(reverse('customer-index'))
+    customer_id = detail.customer_id
     detail.delete()
 
-    return HttpResponseRedirect(reverse('customer-view', args=[_id, '0']))
+    # Kembali ke customer pemilik data anak (bukan ke ID anak).
+    return HttpResponseRedirect(reverse('customer-view', args=[customer_id, '0']))
 
 
 # Form pesanan publik (tanpa login): sering dibuka dari browser bawaan WhatsApp/Instagram
@@ -5428,7 +5451,11 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
 
 
 def order_cs_package_add(request, _id, _cat, _pack, _type):
-    package = Package.objects.get(package_id=_pack)
+    package = Package.objects.filter(package_id=_pack).first()
+    if package is None:
+        # Tombol simpan ditekan sebelum kategori & paket dipilih.
+        messages.warning(request, 'Silakan pilih kategori dan paket terlebih dahulu.')
+        return HttpResponseRedirect(reverse('order-view', args=[_id, _cat, '0', '0', 'add']))
     if request.POST and _snack_error(request, package):
         return HttpResponseRedirect(reverse('order-view', args=[_id, _cat, _pack, _type, 'add']))
     if request.POST:
@@ -5822,7 +5849,10 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
 
 
 def order_package_cs_update(request, _id, _cat, _pack, _type):
-    package = OrderPackage.objects.get(order_id=_id, package=_pack)
+    package = OrderPackage.objects.filter(order_id=_id, package=_pack).first()
+    if package is None:
+        # Paket belum dipilih atau sudah dihapus dari pesanan.
+        return HttpResponseRedirect(reverse('order-view', args=[_id, '0', '0', '0', '0']))
     order = Order.objects.get(order_id=_id)
     selected_package = Package.objects.get(package_id=_pack)
     with connection.cursor() as cursor:
@@ -5938,7 +5968,10 @@ def order_package_delete(request, _id, _package):
 
 
 def order_package_cs_delete(request, _id, _pack):
-    package = OrderPackage.objects.get(order_id=_id, package_id=_pack)
+    package = OrderPackage.objects.filter(order_id=_id, package_id=_pack).first()
+    if package is None:
+        # Sudah terhapus (refresh/Back): kembali ke pesanan.
+        return HttpResponseRedirect(reverse('order-view', args=[_id, '0', '0', '0', '0']))
     package.delete()
     addon = OrderPackageAddon.objects.filter(
         order_id=_id, package_id=_pack)
@@ -5955,7 +5988,7 @@ def order_package_cs_delete(request, _id, _pack):
         order_id=_id).aggregate(order=Sum('total_price'))
     _total_addon = total_addon['order'] if total_addon['order'] else 0
     order = Order.objects.get(order_id=_id)
-    order.total_order = total['order'] + _total_addon
+    order.total_order = (total['order'] or 0) + _total_addon
     order.save()
 
     return HttpResponseRedirect(reverse('order-view', args=[_id, '0', '0', '0', '0']))
@@ -8372,11 +8405,22 @@ def jadwal_index(request):
     return render(request, 'home/jadwal_index.html', context)
 
 
+def _jadwal_range(request):
+    """Rentang ?start=&end= (YYYY-MM-DD, boleh ber-jam ISO); kosong/tidak valid -> hari ini."""
+    def parse(value):
+        try:
+            return dt.date.fromisoformat((value or '').split('T')[0]).isoformat()
+        except ValueError:
+            return None
+    start = parse(request.GET.get('start')) or dt.date.today().isoformat()
+    end = parse(request.GET.get('end')) or start
+    return start, end
+
+
 @login_required(login_url='/login/')
 @role_required(allowed_roles='JADWAL')
 def jadwal_events(request):
-    start = request.GET.get('start', '').split('T')[0]
-    end = request.GET.get('end', '').split('T')[0]
+    start, end = _jadwal_range(request)
     filter_branch_list = request.GET.getlist('branch', [])
     filter_branch_list = [b for b in filter_branch_list if b and b != 'all']
     status = request.GET.get('status', 'all')
@@ -8601,8 +8645,7 @@ def jadwal_reminders(request):
 @login_required(login_url='/login/')
 @role_required(allowed_roles='JADWAL')
 def jadwal_export_excel(request):
-    start = request.GET.get('start', '').split('T')[0]
-    end = request.GET.get('end', '').split('T')[0]
+    start, end = _jadwal_range(request)
     filter_branch_list = request.GET.getlist('branch', [])
     filter_branch_list = [b for b in filter_branch_list if b and b != 'all']
     status = request.GET.get('status', 'all')
@@ -8799,8 +8842,7 @@ def jadwal_export_excel(request):
 @login_required(login_url='/login/')
 @role_required(allowed_roles='JADWAL')
 def jadwal_print_daily(request):
-    start = request.GET.get('start', '').split('T')[0]
-    end = request.GET.get('end', '').split('T')[0]
+    start, end = _jadwal_range(request)
     filter_branch_list = request.GET.getlist('branch', [])
     filter_branch_list = [b for b in filter_branch_list if b and b != 'all']
     status = request.GET.get('status', 'all')

@@ -52,6 +52,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'crum.CurrentRequestUserMiddleware',
+    'core.middleware.MissingObjectAs404Middleware',
     'django_auto_logout.middleware.auto_logout',
 ]
 

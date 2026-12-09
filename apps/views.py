@@ -6810,6 +6810,29 @@ def cashin_delete(request, _id):
     return HttpResponseRedirect(reverse('cashin-index'))
 
 
+def _signature_path(user):
+    """Path file tanda tangan user, atau None jika belum diunggah / file tidak ada."""
+    if not user or not user.signature:
+        return None
+    try:
+        path = user.signature.path
+    except (ValueError, NotImplementedError):
+        return None
+    return path if os.path.exists(path) else None
+
+
+def _invoice_signer(region):
+    """Penanda tangan invoice: kepala cabang (manager cabang) jika tanda tangannya
+    sudah diunggah; jika belum, GM seperti sebelumnya."""
+    manager = User.objects.select_related('position').filter(
+        user_id=region.manager).first() if region and region.manager else None
+    manager_sign = _signature_path(manager)
+    if manager_sign:
+        return manager, manager_sign
+    gm = User.objects.select_related('position').get(position='GM')
+    return gm, _signature_path(gm)
+
+
 @login_required(login_url='/login/')
 @role_required(allowed_roles='ORDER')
 def order_invoice(request, _id):
@@ -7348,18 +7371,19 @@ def order_invoice(request, _id):
 
     y2 -= 30
     pdf_file.setFont("Helvetica-Bold", 8)
-    pdf_file.drawString(text_x, y2, 'Tangerang, ' + order.order_date.strftime('%-d ') +
+    sign_city = (region.city or '').strip() or 'Tangerang'
+    pdf_file.drawString(text_x, y2, sign_city + ', ' + order.order_date.strftime('%-d ') +
                         bulan[int(order.order_date.strftime('%-m')) - 1] + order.order_date.strftime(' %Y'))
     y2 -= 55
-    gm = User.objects.get(position='GM')
-    sign_path = gm.signature.path
-    pdf_file.drawImage(sign_path, text_x, y2, width=100, height=50)
+    signer, sign_path = _invoice_signer(region)
+    if sign_path:
+        pdf_file.drawImage(sign_path, text_x, y2, width=100, height=50)
 
     y2 -= 15
-    pdf_file.drawString(text_x, y2, gm.username)
+    pdf_file.drawString(text_x, y2, signer.username)
     y2 -= 12
     pdf_file.setFont("Helvetica", 8)
-    pdf_file.drawString(text_x, y2, gm.position.position_name)
+    pdf_file.drawString(text_x, y2, signer.position.position_name if signer.position else '')
 
     pdf_file.save()
 

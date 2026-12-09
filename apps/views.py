@@ -5020,6 +5020,8 @@ def order_child_add(request, _id, _add):
     return render(request, 'home/order_child_add.html', context)
 
 
+@login_required(login_url='/login/')
+@role_required(allowed_roles='ORDER')
 def order_cs_child_add(request, _id):
     if request.POST:
         child_birth_error = _validate_child_birth_not_future(
@@ -5144,6 +5146,8 @@ def order_child_update(request, _id, _child, _add):
     return render(request, 'home/order_child_update.html', context)
 
 
+@login_required(login_url='/login/')
+@role_required(allowed_roles='ORDER')
 def order_child_cs_update(request, _id, _child):
     child = OrderChild.objects.get(order_id=_id, id=_child)
 
@@ -5184,6 +5188,8 @@ def order_child_delete(request, _id, _child):
     return _order_child_redirect(_id)
 
 
+@login_required(login_url='/login/')
+@role_required(allowed_roles='ORDER')
 def order_child_cs_delete(request, _id, _child):
     child = OrderChild.objects.get(order_id=_id, id=_child)
     child.delete()
@@ -5450,6 +5456,8 @@ def order_package_add(request, _id, _cat, _pack, _type, _add):
     return render(request, 'home/order_package_add.html', context)
 
 
+@login_required(login_url='/login/')
+@role_required(allowed_roles='ORDER')
 def order_cs_package_add(request, _id, _cat, _pack, _type):
     package = Package.objects.filter(package_id=_pack).first()
     if package is None:
@@ -5848,6 +5856,8 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
     return render(request, 'home/order_package_update.html', context)
 
 
+@login_required(login_url='/login/')
+@role_required(allowed_roles='ORDER')
 def order_package_cs_update(request, _id, _cat, _pack, _type):
     package = OrderPackage.objects.filter(order_id=_id, package=_pack).first()
     if package is None:
@@ -5967,6 +5977,8 @@ def order_package_delete(request, _id, _package):
     return _order_package_redirect(_id)
 
 
+@login_required(login_url='/login/')
+@role_required(allowed_roles='ORDER')
 def order_package_cs_delete(request, _id, _pack):
     package = OrderPackage.objects.filter(order_id=_id, package_id=_pack).first()
     if package is None:

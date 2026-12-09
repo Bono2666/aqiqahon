@@ -62,7 +62,7 @@
   </div>
 
   <div>
-    <img src="{% static 'img/transparent-logo.png' %}" alt="Logo Sahabat Aqiqah" class="position-fixed h-100 d-lg-block top-0 {% if request|is_mobile %}w-80{% else %}w-40 d-none{% endif %} translate-middle-x start-50 opacity-2 z-index-0 pointer-events-none" style="object-fit: contain;">
+    <img src="{% static 'img/transparent-logo.png' %}" alt="Logo Sahabat Aqiqah" class="position-fixed h-100 d-lg-block top-0 {% if request|is_mobile %}w-80{% else %}w-40 d-none{% endif %} translate-middle-x start-50 opacity-2 z-index-0 pe-none" style="object-fit: contain; pointer-events: none;">
   </div>  
 
   {% include "includes/scripts.html" %}

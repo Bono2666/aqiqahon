@@ -327,7 +327,7 @@ body:not(.dark-page) .reminder-empty {
     }
 
     function fetchReminders() {
-        var sidebarNotifCount = {{ notif }};
+        var sidebarNotifCount = {{ notif|default:0 }};
         fetch('/jadwal/reminders/', { credentials: 'same-origin' })
             .then(function(r) {
                 console.log('Reminder fetch status:', r.status, r.url);

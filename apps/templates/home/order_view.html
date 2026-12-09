@@ -1446,7 +1446,7 @@
     let cat = '{{ cat }}';
     let pack = '{{ pack }}';
     let type = '{{ type }}';
-    let crud = '{{ crud }}';
+    let orderCrud = '{{ crud }}';  // jangan 'crud': sudah dideklarasikan di layouts/base.html
 
     $(document).on('click', 'tbody tr td:not(:last-child)', function() {
         var href = $(this).parent().data('href');
@@ -1591,7 +1591,7 @@
         });
     }
 
-    if (gotPromo === 'True' && inputPromo && inputPromo.value == '' && cat == '0' && pack == '0' && type == '0' && crudStatus == '0' && crud == 'view') {
+    if (gotPromo === 'True' && inputPromo && inputPromo.value == '' && cat == '0' && pack == '0' && type == '0' && crudStatus == '0' && orderCrud == 'view') {
         alert('Anda belum memilih hadiah promo. Silakan pilih hadiah promo.');
     }
 

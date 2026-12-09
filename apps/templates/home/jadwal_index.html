@@ -39,6 +39,25 @@
         font-size: 1.1rem !important;
         font-weight: 600;
     }
+    /* HP: judul tanggal satu baris penuh, tombol navigasi & tampilan di baris berikutnya */
+    @media (max-width: 576px) {
+        .fc .fc-header-toolbar {
+            flex-wrap: wrap;
+            row-gap: 0.5rem;
+        }
+        .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
+            order: -1;
+            width: 100%;
+            text-align: center;
+        }
+        .fc .fc-toolbar-title {
+            font-size: 1rem !important;
+        }
+        .fc .fc-button {
+            padding: 0.3rem 0.55rem;
+            font-size: 0.8rem;
+        }
+    }
     .fc-button-active {
         background-color: #ff8c42 !important;
         border-color: #ff8c42 !important;
@@ -458,7 +477,7 @@ document.addEventListener('DOMContentLoaded', function() {
             hour12: false,
             separator: '.'
         },
-        initialDate: new Date().toISOString().split('T')[0],
+        initialDate: new Date(),  // tanggal lokal (toISOString memakai UTC: jam 00-07 WIB jadi kemarin)
         headerToolbar: {
             left: 'prev,next today',
             center: 'title',

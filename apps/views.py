@@ -4543,10 +4543,28 @@ def region_detail_delete(request, _id, _area):
 @login_required(login_url='/login/')
 @role_required(allowed_roles='CUSTOMER')
 def customer_index(request):
-    customers = Customer.objects.all()
+    search_query = _get_search_query(request)
+    customers = Customer.objects.only(
+        'customer_id', 'customer_name', 'customer_email', 'customer_phone', 'customer_phone2'
+    ).order_by('-customer_id')
+    if search_query:
+        search_filter = (
+            Q(customer_name__icontains=search_query) |
+            Q(customer_phone__icontains=search_query) |
+            Q(customer_phone2__icontains=search_query) |
+            Q(customer_email__icontains=search_query)
+        )
+        if search_query.isdigit():
+            search_filter |= Q(customer_id=int(search_query))
+        customers = customers.filter(search_filter)
+
+    page_obj = _paginate_queryset(request, customers)
 
     context = {
-        'data': customers,
+        'data': page_obj.object_list,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'pagination_query': _get_pagination_query(request),
         'notif': order_notification(request),
         'segment': 'customer',
         'group_segment': 'master',

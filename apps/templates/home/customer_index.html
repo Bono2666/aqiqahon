@@ -6,6 +6,18 @@
 
 {% load user_agents %}
 
+<style>
+    .page-link.active,
+    .active > .page-link,
+    .pagination .page-item.active .page-link {
+        background: #ff8c42 !important;
+        background-image: none !important;
+        border-color: #ff8c42 !important;
+        color: #fff !important;
+        box-shadow: 0 3px 3px 0 rgba(0, 0, 0, 0.14), 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
+    }
+</style>
+
 <!-- Page content -->
 <div class="container-fluid py-0">
     <div class="row">
@@ -30,6 +42,15 @@
                         <a class="btn btn-sm bg-gradient-success text-white mb-0 me-2" href="{% url 'customer-export-excel' %}"><i class="fas fa-file-excel"></i>&nbsp;&nbsp;Export Excel</a>
                         <a class="btn btn-sm bg-gradient-primary mb-0 {% if not btn.add and not request.user.is_superuser %}disabled{% endif %}" href="{% url 'customer-add' %}"><i class="fas fa-plus"></i>&nbsp;&nbsp;Buat Customer Baru</a>
                         {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-12 col-md-6">
+                        <form method="get" id="search-form">
+                            <div class="input-group input-group-outline">
+                                <input type="text" name="search" id="search-input" class="form-control form-control-sm" placeholder="Cari nama, telepon, email, atau ID customer" value="{{ search_query }}" autocomplete="off">
+                            </div>
+                        </form>
                     </div>
                 </div>
                 <div class="card-body px-0 pt-0 pb-2">
@@ -66,16 +87,50 @@
                                         <h6 class="mb-0 text-sm">{{ item.customer_email|default_if_none:"" }}</h6>
                                     </td>
                                     <td>
-                                        <h6 class="mb-0 text-sm">{{ item.customer_phone }}</h6>
+                                        <h6 class="mb-0 text-sm">{{ item.customer_phone|default_if_none:"" }}</h6>
                                     </td>
                                     <td>
-                                        <h6 class="mb-0 text-sm">{{ item.customer_phone2 }}</h6>
+                                        <h6 class="mb-0 text-sm">{{ item.customer_phone2|default_if_none:"" }}</h6>
                                     </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-sm text-secondary py-3">Tidak ada data</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% if page_obj and page_obj.paginator.count %}
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center px-3 pt-3 gap-3">
+                        <div class="text-sm text-secondary">
+                            Menampilkan {{ page_obj.start_index }} sampai {{ page_obj.end_index }} dari {{ page_obj.paginator.count }} data
+                        </div>
+                        <nav aria-label="Pagination customer">
+                            <ul class="pagination pagination-sm mb-0">
+                                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                                    <a class="page-link" href="{% if page_obj.has_previous %}?{{ pagination_query }}page=1{% else %}javascript:void(0){% endif %}" title="Halaman pertama">&laquo;</a>
+                                </li>
+                                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                                    <a class="page-link" href="{% if page_obj.has_previous %}?{{ pagination_query }}page={{ page_obj.previous_page_number }}{% else %}javascript:void(0){% endif %}">&lt;</a>
+                                </li>
+                                {% for num in page_obj.paginator.page_range %}
+                                    {% if num >= page_obj.number|add:-2 and num <= page_obj.number|add:2 %}
+                                    <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                                        <a class="page-link {% if page_obj.number == num %}text-white border-0{% endif %}" {% if page_obj.number == num %}style="background: #ff8c42 !important; background-image: none !important; color: #fff !important; border-color: #ff8c42 !important;"{% endif %} href="?{{ pagination_query }}page={{ num }}">{{ num }}</a>
+                                    </li>
+                                    {% endif %}
+                                {% endfor %}
+                                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                                    <a class="page-link" href="{% if page_obj.has_next %}?{{ pagination_query }}page={{ page_obj.next_page_number }}{% else %}javascript:void(0){% endif %}">&gt;</a>
+                                </li>
+                                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                                    <a class="page-link" href="{% if page_obj.has_next %}?{{ pagination_query }}page={{ page_obj.paginator.num_pages }}{% else %}javascript:void(0){% endif %}" title="Halaman terakhir">&raquo;</a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -89,35 +144,39 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
     $(document).ready( function () {
-        if(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
-            $('#myTable').DataTable({
-                'language': {
-                    'search': 'Cari: ',
-                    'info': 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
-                    'lengthMenu': 'Tampilkan _MENU_ data',
-                    'infoEmpty': '',
-                    'zeroRecords': 'Tidak ada data',
-                    'paginate': {
-                        'next': 'Selanjutnya',
-                        'previous': 'Sebelumnya'
+        const searchForm = document.getElementById('search-form');
+        const searchInput = document.getElementById('search-input');
+        const searchFocusStorageKey = 'customer-index-search-focus';
+        let searchTimer;
+
+        if (searchForm && searchInput) {
+            const savedFocusState = sessionStorage.getItem(searchFocusStorageKey);
+            if (savedFocusState) {
+                try {
+                    const parsedState = JSON.parse(savedFocusState);
+                    if (parsedState.value === searchInput.value) {
+                        searchInput.focus();
+                        const cursorPosition = typeof parsedState.cursorPosition === 'number'
+                            ? parsedState.cursorPosition
+                            : searchInput.value.length;
+                        searchInput.setSelectionRange(cursorPosition, cursorPosition);
                     }
-                },
-                'scrollX': true,
-                'lengthChange': false,
-            });
-        } else {
-            $('#myTable').DataTable({
-                'language': {
-                    'search': 'Cari: ',
-                    'info': 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
-                    'lengthMenu': 'Tampilkan _MENU_ data',
-                    'infoEmpty': '',
-                    'zeroRecords': 'Tidak ada data',
-                    'paginate': {
-                        'next': 'Selanjutnya',
-                        'previous': 'Sebelumnya'
-                    }
+                } catch (error) {
+                    console.warn('Failed to restore search focus state', error);
                 }
+                sessionStorage.removeItem(searchFocusStorageKey);
+            }
+
+            // Cari otomatis setelah berhenti mengetik; hasil selalu mulai dari halaman 1.
+            searchInput.addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(function () {
+                    sessionStorage.setItem(searchFocusStorageKey, JSON.stringify({
+                        value: searchInput.value,
+                        cursorPosition: searchInput.selectionStart
+                    }));
+                    searchForm.submit();
+                }, 350);
             });
         }
 
@@ -130,16 +189,12 @@
             }
         });
 
-        let btn = document.getElementsByClassName('paginate_button');
-        for (const button of btn) {
-            button.classList.add('border-radius-top-start-circle', 'border-radius-bottom-end-circle', 'border-radius-top-end-circle', 'border-radius-bottom-start-circle');
-        }
     } );
 
     let btn_menu = document.getElementById('dropdownTable');
     
     // open dropdown menu
-    btn_menu.addEventListener('click', function() {
+    if (btn_menu) btn_menu.addEventListener('click', function() {
         this.nextElementSibling.classList.toggle('show');
     });
 </script>

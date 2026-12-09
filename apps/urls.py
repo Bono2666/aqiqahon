@@ -204,6 +204,7 @@ urlpatterns = [
          views.region_detail_delete, name='region-detail-delete'),
     path('master/customer/', views.customer_index, name='customer-index'),
     path('master/customer/add/', views.customer_add, name='customer-add'),
+    path('master/customer/export/excel/', views.customer_export_excel, name='customer-export-excel'),
     path('master/customer/view/<str:_id>/<str:_msg>/',
          views.customer_view, name='customer-view'),
     path('master/customer/update/<str:_id>/',

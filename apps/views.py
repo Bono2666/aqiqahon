@@ -4557,6 +4557,120 @@ def customer_index(request):
     return render(request, 'home/customer_index.html', context)
 
 
+def _excel_date(value):
+    """Tanggal untuk sel Excel (xlsxwriter tidak menerima datetime ber-timezone)."""
+    if not value:
+        return None
+    if isinstance(value, dt.datetime):
+        if timezone.is_aware(value):
+            value = timezone.localtime(value)
+        return value.date()
+    return value
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='CUSTOMER')
+def customer_export_excel(request):
+    customers = list(Customer.objects.order_by('customer_id').values(
+        'customer_id', 'customer_name', 'customer_phone', 'customer_phone2', 'customer_email',
+        'customer_address', 'customer_district', 'customer_city', 'customer_province', 'entry_date'))
+
+    children = {}
+    for child in CustomerDetail.objects.order_by('customer_id', 'id').values(
+            'customer_id', 'child_name', 'child_birth', 'child_sex', 'child_father', 'child_mother'):
+        children.setdefault(child['customer_id'], []).append(child)
+
+    # Riwayat pesanan dicocokkan lewat nomor telepon (pesanan tidak menyimpan ID customer).
+    order_stats = {}
+    for o in Order.objects.exclude(order_status__in=['PENDING', 'DRAFT', 'BATAL']).exclude(
+            customer_phone__isnull=True).order_by('order_date').values(
+            'customer_phone', 'order_date', 'regional__area_name'):
+        phone = (o['customer_phone'] or '').strip()
+        if not phone:
+            continue
+        stat = order_stats.setdefault(phone, {'count': 0, 'last': None, 'branch': ''})
+        stat['count'] += 1
+        stat['last'] = o['order_date']
+        stat['branch'] = o['regional__area_name'] or ''
+
+    output = io.BytesIO()
+    workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+    base = {'font_name': 'Calibri', 'font_size': 10, 'valign': 'vcenter', 'border': 1}
+    fmt = {
+        'header': workbook.add_format({**base, 'bold': True, 'align': 'center', 'text_wrap': True,
+                                       'bg_color': '#FF8C42', 'font_color': '#FFFFFF'}),
+        'text': workbook.add_format({**base}),
+        'center': workbook.add_format({**base, 'align': 'center'}),
+        'num': workbook.add_format({**base, 'num_format': '#,##0'}),
+        'date': workbook.add_format({**base, 'align': 'center', 'num_format': 'dd/mm/yyyy'}),
+    }
+
+    def write_sheet(ws, columns, rows):
+        for col, (title, width, _) in enumerate(columns):
+            ws.write(0, col, title, fmt['header'])
+            ws.set_column(col, col, width)
+        for r, row in enumerate(rows, start=1):
+            for col, (_, _, kind) in enumerate(columns):
+                value = row[col]
+                if kind == 'date':
+                    value = _excel_date(value)
+                    if value:
+                        ws.write_datetime(r, col, dt.datetime.combine(value, dt.time()), fmt['date'])
+                    else:
+                        ws.write_blank(r, col, None, fmt['date'])
+                elif kind == 'num':
+                    ws.write_number(r, col, value or 0, fmt['num'])
+                elif kind == 'center' and isinstance(value, int):
+                    ws.write_number(r, col, value, fmt['center'])
+                else:
+                    # Teks apa adanya: nomor telepon tetap utuh (tidak jadi angka / kehilangan 0).
+                    ws.write_string(r, col, '' if value is None else str(value), fmt[kind])
+        ws.autofilter(0, 0, max(len(rows), 1), len(columns) - 1)
+        ws.freeze_panes(1, 2)
+
+    sex_label = {'1': 'Laki-laki', '2': 'Perempuan'}
+    customer_columns = [
+        ('ID Customer', 11, 'center'), ('Nama Customer', 30, 'text'), ('Telepon 1', 16, 'text'),
+        ('Telepon 2', 16, 'text'), ('Email', 26, 'text'), ('Alamat', 45, 'text'),
+        ('Kecamatan', 18, 'text'), ('Kota/Kabupaten', 18, 'text'), ('Provinsi', 16, 'text'),
+        ('Jumlah Anak', 9, 'num'), ('Jumlah Pesanan', 10, 'num'), ('Tanggal Pesan Terakhir', 14, 'date'),
+        ('Cabang Pesanan Terakhir', 16, 'text'), ('Tanggal Input', 12, 'date'),
+    ]
+    customer_rows = []
+    child_rows = []
+    for c in customers:
+        stat = order_stats.get((c['customer_phone'] or '').strip(), {})
+        kids = children.get(c['customer_id'], [])
+        customer_rows.append([
+            c['customer_id'], c['customer_name'], c['customer_phone'], c['customer_phone2'],
+            c['customer_email'], c['customer_address'], c['customer_district'], c['customer_city'],
+            c['customer_province'], len(kids), stat.get('count', 0), stat.get('last'),
+            stat.get('branch', ''), c['entry_date'],
+        ])
+        for k in kids:
+            child_rows.append([
+                c['customer_id'], c['customer_name'], c['customer_phone'], k['child_name'],
+                k['child_birth'], sex_label.get(k['child_sex'] or '', k['child_sex'] or ''),
+                k['child_father'], k['child_mother'],
+            ])
+
+    write_sheet(workbook.add_worksheet('Customer'), customer_columns, customer_rows)
+    write_sheet(workbook.add_worksheet('Data Anak'), [
+        ('ID Customer', 11, 'center'), ('Nama Customer', 30, 'text'), ('Telepon 1', 16, 'text'),
+        ('Nama Anak', 28, 'text'), ('Tanggal Lahir', 12, 'date'), ('Jenis Kelamin', 12, 'center'),
+        ('Nama Ayah', 24, 'text'), ('Nama Ibu', 24, 'text'),
+    ], child_rows)
+
+    workbook.close()
+    filename = 'Data_Customer_Sahabat_Aqiqah_%s.xlsx' % dt.datetime.now().strftime('%Y%m%d')
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
 @login_required(login_url='/login/')
 @role_required(allowed_roles='CUSTOMER')
 def customer_add(request):

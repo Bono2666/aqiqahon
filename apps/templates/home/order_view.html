@@ -945,7 +945,7 @@
                 <div class="modal-header">
                     <h5 class="modal-title" id="ModalLabel">Ubah Paket</h5>
                 </div>
-                <div id="editPackForm" data-action="{% url 'order-package-cs-update' data.order_id cat pack type %}">
+                <div id="editPackForm" data-submit-url="{% url 'order-package-cs-update' data.order_id cat pack type %}">
                     {% csrf_token %}
                     <div class="modal-body border-bottom-0">
                         <div class="pl-lg-0">
@@ -1587,7 +1587,7 @@
             if (!validateRequiredFields(editPackForm)) {
                 return;
             }
-            submitDetachedForm(editPackForm, editPackForm.dataset.action);
+            submitDetachedForm(editPackForm, editPackForm.dataset.submitUrl);
         });
     }
 

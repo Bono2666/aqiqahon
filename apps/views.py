@@ -4869,6 +4869,14 @@ def order_add(request, _reg):
             '/' + str(datetime.datetime.now().year)
 
     if request.POST:
+        # Halaman pertama dikirim ulang (Back lalu Kirim) untuk pesanan yang sudah dibuat:
+        # perbarui data pemesannya dan lanjutkan, alih-alih error "Order id telah ada".
+        existing = Order.objects.filter(
+            order_id=request.POST.get('order_id', ''), regional__area_id__iexact=reg,
+            seq_number=int(num), order_status='PENDING').first() if str(num).isdigit() else None
+        if existing:
+            return order_update(request, existing.order_id)
+
         form = FormOrder(request.POST)
         if form.is_valid():
             order = form.save(commit=False)
@@ -4916,6 +4924,23 @@ def order_update(request, _id):
         'crud': 'update',
     }
     return render(request, 'home/order_update.html', context)
+
+
+def _order_child_redirect(order_id):
+    """Halaman anak yang masih ada (anak pertama), atau form tambah anak jika belum ada."""
+    first = OrderChild.objects.filter(order_id=order_id).order_by('id').first()
+    if first:
+        return HttpResponseRedirect(reverse('order-child-update', args=[order_id, first.id, 0]))
+    return HttpResponseRedirect(reverse('order-child-add', args=[order_id, 0]))
+
+
+def _order_package_redirect(order_id):
+    """Halaman paket yang masih ada (paket pertama), atau form tambah paket jika belum ada."""
+    first = OrderPackage.objects.filter(order_id=order_id).order_by('id').first()
+    if first:
+        return HttpResponseRedirect(reverse('order-package-update', args=[
+            order_id, first.id, first.category_id, first.package_id, first.type, 0]))
+    return HttpResponseRedirect(reverse('order-package-add', args=[order_id, '0', '0', '0', 0]))
 
 
 def order_child_add(request, _id, _add):
@@ -5019,7 +5044,10 @@ def order_cs_child_add(request, _id):
 
 
 def order_child_update(request, _id, _child, _add):
-    child = OrderChild.objects.get(order_id=_id, id=_child)
+    child = OrderChild.objects.filter(order_id=_id, id=_child).first()
+    if child is None:
+        # Data anak sudah dihapus (mis. tombol Back setelah Hapus).
+        return _order_child_redirect(_id)
     children = OrderChild.objects.filter(order_id=_id).order_by('id')
 
     first = False
@@ -5108,12 +5136,10 @@ def order_child_cs_update(request, _id, _child):
 
 
 def order_child_delete(request, _id, _child):
-    child = OrderChild.objects.get(order_id=_id, id=_child)
-    child.delete()
+    # Hapus dibuka ulang (refresh/Back) setelah data terhapus: cukup kembali ke data anak.
+    OrderChild.objects.filter(order_id=_id, id=_child).delete()
 
-    first = OrderChild.objects.filter(order_id=_id).first()
-
-    return HttpResponseRedirect(reverse('order-child-update', args=[_id, first.id, 0]))
+    return _order_child_redirect(_id)
 
 
 def order_child_cs_delete(request, _id, _child):
@@ -5477,7 +5503,10 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
     categories = _categories_for_order(branch_order, _cat)
     packages = _packages_for_order(branch_order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack)) if _cat != '0' else None
-    package = OrderPackage.objects.get(order_id=_id, id=_package)
+    package = OrderPackage.objects.filter(order_id=_id, id=_package).first()
+    if package is None:
+        # Paket sudah dihapus (mis. tombol Back setelah Hapus).
+        return _order_package_redirect(_id)
     box_types = Pack.objects.filter(package=_pack) if _pack != '0' else None
     main_cuisines = MainCuisine.objects.filter(package=_pack)
     sub_cuisines = SubCuisine.objects.filter(package=_pack)
@@ -5543,6 +5572,9 @@ def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
 
     if request.POST:
         form = FormOrderPackage(request.POST, instance=package)
+        if selected_package is None:
+            # Kategori diganti tapi paket belum dipilih lalu tombol Lanjutkan ditekan.
+            form.add_error(None, 'Silakan pilih kategori dan paket terlebih dahulu.')
         snack_error = _snack_error(request, selected_package)
         if snack_error:
             form.add_error(None, snack_error)
@@ -5862,16 +5894,15 @@ def order_package_cs_update(request, _id, _cat, _pack, _type):
 
 
 def order_package_delete(request, _id, _package):
-    package = OrderPackage.objects.get(order_id=_id, id=_package)
+    package = OrderPackage.objects.filter(order_id=_id, id=_package).first()
+    if package is None:
+        # Hapus dibuka ulang (refresh/Back) setelah data terhapus: cukup kembali ke data paket.
+        return _order_package_redirect(_id)
+    package_code = package.package_id
     package.delete()
-    addon = OrderPackageAddon.objects.filter(
-        order_id=_id, package_id=_package)
-    for i in addon:
-        i.delete()
-    souvenir = OrderPackageSouvenir.objects.filter(
-        order_id=_id, package_id=_package)
-    for i in souvenir:
-        i.delete()
+    # Tambahan & souvenir disimpan per kode paket (bukan ID baris paket pesanan).
+    OrderPackageAddon.objects.filter(order_id=_id, package_id=package_code).delete()
+    OrderPackageSouvenir.objects.filter(order_id=_id, package_id=package_code).delete()
 
     total = OrderPackage.objects.filter(
         order_id=_id).aggregate(order=Sum('total_price'))
@@ -5879,12 +5910,10 @@ def order_package_delete(request, _id, _package):
         order_id=_id).aggregate(order=Sum('total_price'))
     _total_addon = total_addon['order'] if total_addon['order'] else 0
     order = Order.objects.get(order_id=_id)
-    order.total_order = total['order'] + _total_addon
+    order.total_order = (total['order'] or 0) + _total_addon
     order.save()
 
-    first = OrderPackage.objects.filter(order_id=_id).first()
-
-    return HttpResponseRedirect(reverse('order-package-update', args=[_id, first.id, first.category_id, first.package_id, first.type, 0]))
+    return _order_package_redirect(_id)
 
 
 def order_package_cs_delete(request, _id, _pack):

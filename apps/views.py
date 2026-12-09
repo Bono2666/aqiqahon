@@ -67,23 +67,34 @@ def dashboard(request):
 
     filter_branch_list = request.GET.getlist('branch', [])
     filter_branch_list = [b for b in filter_branch_list if b and b != 'all']
-    filter_date = request.GET.get('date', '')
+    # Rentang tanggal; parameter lama ?date= tetap didukung sebagai satu hari.
+    raw_date_from = request.GET.get('date_from', '') or request.GET.get('date', '')
+    raw_date_to = request.GET.get('date_to', '') or raw_date_from
 
-    if filter_date:
+    def _parse_date(value, default):
         try:
-            filter_date_obj = dt.datetime.strptime(filter_date, '%Y-%m-%d').date()
-        except ValueError:
-            filter_date_obj = today
-    else:
-        filter_date_obj = today
+            return dt.datetime.strptime(value, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            return default
 
-    filter_date_tomorrow = filter_date_obj + timedelta(days=1)
+    date_from = _parse_date(raw_date_from, today)
+    date_to = _parse_date(raw_date_to, date_from)
+    if date_to < date_from:
+        date_from, date_to = date_to, date_from
+    max_range_days = 92
+    range_capped = (date_to - date_from).days >= max_range_days
+    if range_capped:
+        date_to = date_from + timedelta(days=max_range_days - 1)
+    is_range = date_from != date_to
+    date_range = (date_from, date_to)
+
+    filter_date_tomorrow = date_to + timedelta(days=1)
 
     areas = AreaUser.objects.filter(user_id=user_id).values_list('area_id', flat=True)
     branches = AreaSales.objects.filter(area_id__in=areas).order_by('area_name')
 
     today_orders = Order.objects.filter(
-        delivery_date__date=filter_date_obj,
+        delivery_date__date__range=date_range,
         regional_id__in=areas
     ).exclude(order_status__in=['PENDING', 'DRAFT', 'BATAL'])
     if filter_branch_list:
@@ -98,7 +109,7 @@ def dashboard(request):
     completed = today_orders.filter(schedule_status='COMPLETED').count()
 
     order_packages = OrderPackage.objects.filter(
-        order__delivery_date__date=filter_date_obj,
+        order__delivery_date__date__range=date_range,
         order__regional_id__in=areas
     ).exclude(order__order_status__in=['PENDING', 'DRAFT', 'BATAL'])
     if filter_branch_list:
@@ -112,7 +123,7 @@ def dashboard(request):
     ).aggregate(total=Sum('calculated_box'))['total'] or 0
 
     order_addons = OrderPackageAddon.objects.filter(
-        order__delivery_date__date=filter_date_obj,
+        order__delivery_date__date__range=date_range,
         order__regional_id__in=areas
     ).exclude(order__order_status__in=['PENDING', 'DRAFT', 'BATAL'])
     if filter_branch_list:
@@ -367,7 +378,7 @@ def dashboard(request):
     total_qurban = sum(item['total'] for item in recap_qurban)
 
     driver_name = request.user.username
-    today_driver = today_orders.exclude(schedule_status='COMPLETED')
+    today_driver = today_orders.exclude(schedule_status='COMPLETED').order_by('delivery_date', 'departure_time')
     tomorrow_orders = Order.objects.filter(
         delivery_date__date=filter_date_tomorrow,
         regional_id__in=areas
@@ -376,7 +387,19 @@ def dashboard(request):
         tomorrow_orders = tomorrow_orders.filter(regional_id__in=filter_branch_list)
     history_driver = today_orders.filter(
         schedule_status='COMPLETED'
-    )
+    ).order_by('delivery_date', 'departure_time')
+
+    if is_range:
+        if (date_from.year, date_from.month) == (date_to.year, date_to.month):
+            filter_date_label = f"{date_from.day} – {format_tanggal_id(date_to)}"
+        elif date_from.year == date_to.year:
+            filter_date_label = f"{date_from.day} {BULAN_ID[date_from.month]} – {format_tanggal_id(date_to)}"
+        else:
+            filter_date_label = f"{format_tanggal_id(date_from)} – {format_tanggal_id(date_to)}"
+    elif date_from != today:
+        filter_date_label = format_tanggal_id(date_from)
+    else:
+        filter_date_label = ''
 
     context = {
         'notif': order_notification(request),
@@ -419,10 +442,14 @@ def dashboard(request):
         'history_driver': history_driver,
         'branches': branches,
         'filter_branch_list': filter_branch_list,
-        'filter_date': filter_date if filter_date else today.isoformat(),
-        'filter_date_label': format_tanggal_id(filter_date_obj) if filter_date_obj != today else '',
-        'filter_date_tomorrow_label': format_tanggal_id(filter_date_tomorrow) if filter_date_obj != today else '',
-        'is_filter_active': filter_date_obj != today or bool(filter_branch_list),
+        'filter_date_from': date_from.isoformat(),
+        'filter_date_to': date_to.isoformat(),
+        'filter_date_label': filter_date_label,
+        'filter_date_tomorrow_label': format_tanggal_id(filter_date_tomorrow) if date_to != today else '',
+        'is_range': is_range,
+        'range_capped': range_capped,
+        'max_range_days': max_range_days,
+        'is_filter_active': is_range or date_from != today or bool(filter_branch_list),
     }
     return render(request, 'home/dashboard.html', context)
 

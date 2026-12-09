@@ -138,10 +138,10 @@
       <form id="filterForm" method="get" action="{% url 'dashboard' %}">
         <div class="card p-3">
             <div class="row align-items-center">
-              <div class="{% if request|is_mobile %}col-12 mb-3{% else %}col-4{% endif %} d-flex align-items-center">
+              <div class="{% if request|is_mobile %}col-12 mb-3{% else %}col-2{% endif %} d-flex align-items-center">
                 <h4 class="mb-0"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h4>
               </div>
-              <div class="{% if request|is_mobile %}col-6 mb-2{% else %}col-3{% endif %}">
+              <div class="{% if request|is_mobile %}col-12 mb-2{% else %}col-3{% endif %}">
                 <div class="branch-dropdown" id="branchDropdownWrapper">
                   <div class="branch-display" id="branchDropdown">
                     <span id="branchText">Semua Cabang</span>
@@ -163,8 +163,13 @@
                 </div>
                 <div id="branch-inputs"></div>
               </div>
-              <div class="{% if request|is_mobile %}col-6 mb-2{% else %}col-2{% endif %}">
-                <input type="date" name="date" class="form-control form-control-sm" value="{{ filter_date }}">
+              <div class="{% if request|is_mobile %}col-12 mb-2{% else %}col-4{% endif %}">
+                <div class="d-flex align-items-center date-range">
+                  <input type="date" name="date_from" id="filterDateFrom" class="form-control form-control-sm" value="{{ filter_date_from }}" aria-label="Dari tanggal" title="Dari tanggal">
+                  <span class="mx-2 text-sm text-nowrap">s/d</span>
+                  <input type="date" name="date_to" id="filterDateTo" class="form-control form-control-sm" value="{{ filter_date_to }}" min="{{ filter_date_from }}" aria-label="Sampai tanggal" title="Sampai tanggal">
+                </div>
+                {% if range_capped %}<small class="text-danger d-block mt-1">Rentang dibatasi maksimal {{ max_range_days }} hari.</small>{% endif %}
               </div>
               <div class="{% if request|is_mobile %}col-12 mt-2{% else %}col-3{% endif %}">
                 <button type="submit" class="btn btn-sm bg-gradient-primary mb-0"><i class="fas fa-filter"></i>&nbsp;&nbsp;Filter</button>
@@ -574,6 +579,7 @@
             <table class="table align-items-center mb-0">
               <thead>
                 <tr>
+                  {% if is_range %}<th class="text-start text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Tanggal</th>{% endif %}
                   <th class="text-start text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Customer</th>
                   <th class="text-start text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Driver</th>
                   <th class="text-start text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Jam</th>
@@ -583,6 +589,7 @@
               <tbody>
                 {% for order in today_driver %}
                 <tr>
+                  {% if is_range %}<td class="align-middle text-sm"><span class="text-xs font-weight-bold text-nowrap">{{ order.delivery_date|date:"d/m/Y" }}</span></td>{% endif %}
                   <td>
                     <div class="d-flex px-2 py-1">
                       <div class="d-flex flex-column justify-content-center">
@@ -616,7 +623,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                  <td colspan="2" class="text-center text-muted text-sm py-3">Belum ada data</td>
+                  <td colspan="{% if is_range %}5{% else %}4{% endif %}" class="text-center text-muted text-sm py-3">Belum ada data</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -1048,6 +1055,7 @@
             <table class="table align-items-center mb-0">
               <thead>
                 <tr>
+                  {% if is_range %}<th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Tanggal</th>{% endif %}
                   <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Customer</th>
                   <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Jam</th>
                   <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
@@ -1056,6 +1064,7 @@
               <tbody>
                 {% for order in history_driver %}
                 <tr>
+                  {% if is_range %}<td class="align-middle text-sm"><span class="text-xs font-weight-bold text-nowrap">{{ order.delivery_date|date:"d/m/Y" }}</span></td>{% endif %}
                   <td>
                     <div class="d-flex px-2 py-1">
                       <div class="d-flex flex-column justify-content-center">
@@ -1086,7 +1095,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                  <td colspan="3" class="text-center text-muted text-sm py-3">Belum ada riwayat</td>
+                  <td colspan="{% if is_range %}4{% else %}3{% endif %}" class="text-center text-muted text-sm py-3">Belum ada riwayat</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -1110,6 +1119,15 @@ document.addEventListener('DOMContentLoaded', function() {
   var branchText = document.getElementById('branchText');
   var branchInputs = document.getElementById('branch-inputs');
   var form = document.getElementById('filterForm');
+  var dateFrom = document.getElementById('filterDateFrom');
+  var dateTo = document.getElementById('filterDateTo');
+
+  dateFrom.addEventListener('change', function() {
+    dateTo.min = dateFrom.value;
+    if (dateFrom.value && (!dateTo.value || dateTo.value < dateFrom.value)) {
+      dateTo.value = dateFrom.value;
+    }
+  });
 
   function toggleMenu(show) {
     if (show) {

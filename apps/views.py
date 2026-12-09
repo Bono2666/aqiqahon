@@ -1,6 +1,5 @@
 import datetime as dt
 from datetime import date, timedelta
-import glob
 import io
 import json
 import os
@@ -7104,7 +7103,8 @@ def order_invoice(request, _id):
     normalStyle.fontSize = 8
 
     filename = 'INVOICE_' + customer_name + '_' + order_id + '.pdf'
-    pdf_file = canvas.Canvas(filename)
+    pdf_buffer = io.BytesIO()
+    pdf_file = canvas.Canvas(pdf_buffer)
 
     # Add logo in the top left corner
     try:
@@ -7637,7 +7637,7 @@ def order_invoice(request, _id):
 
     pdf_file.save()
 
-    return FileResponse(open(filename, 'rb'), content_type='application/pdf')
+    return _pdf_response(pdf_buffer, filename)
 
 
 @login_required(login_url='/login/')
@@ -7661,7 +7661,8 @@ def order_bap(request, _id):
     bold_style.fontName = 'Helvetica-Bold'
 
     filename = 'SURAT_JALAN_' + customer_name + '_' + order_id + '.pdf'
-    pdf_file = canvas.Canvas(filename)
+    pdf_buffer = io.BytesIO()
+    pdf_file = canvas.Canvas(pdf_buffer)
 
     # Add logo in the top center
     try:
@@ -8097,7 +8098,7 @@ def order_bap(request, _id):
 
     pdf_file.save()
 
-    return FileResponse(open(filename, 'rb'), content_type='application/pdf')
+    return _pdf_response(pdf_buffer, filename)
 
 
 @login_required(login_url='/login/')
@@ -8118,7 +8119,8 @@ def order_checklist(request, _id):
     normal_style.fontSize = 8
 
     filename = 'CHECKLIST_' + customer_name + '_' + order_id + '.pdf'
-    pdf_file = canvas.Canvas(filename)
+    pdf_buffer = io.BytesIO()
+    pdf_file = canvas.Canvas(pdf_buffer)
 
     def checklist_draw_wrapped_field(cvs, page_w, col_x, y, label, value,
                                      font='Helvetica', size=8, line_height=12):
@@ -8396,7 +8398,7 @@ def order_checklist(request, _id):
 
     pdf_file.save()
 
-    return FileResponse(open(filename, 'rb'), content_type='application/pdf')
+    return _pdf_response(pdf_buffer, filename)
 
 
 @login_required(login_url='/login/')
@@ -8994,7 +8996,8 @@ def jadwal_print_daily(request):
         filename = f'Jadwal_Harian_{start}_{end}.pdf'
     else:
         filename = f'Jadwal_Harian_{today_str}.pdf'
-    pdf_file = canvas.Canvas(filename, pagesize=landscape(A4))
+    pdf_buffer = io.BytesIO()
+    pdf_file = canvas.Canvas(pdf_buffer, pagesize=landscape(A4))
 
     page_w, page_h = landscape(A4)
     margin_x = 20
@@ -9127,52 +9130,13 @@ def jadwal_print_daily(request):
 
     pdf_file.save()
 
-    result = open(filename, 'rb')
-    response = FileResponse(result, content_type='application/pdf')
-    response['Content-Disposition'] = f'filename="{filename}"'
-    return response
+    return _pdf_response(pdf_buffer, filename)
 
 
-@login_required(login_url='/login/')
-def cleanup_pdf_info(request):
-    if not request.user.is_superuser:
-        has_access = Auth.objects.filter(
-            user_id=request.user.user_id, menu_id='CLEANUP').exists()
-        if not has_access:
-            return JsonResponse({'error': 'Tidak memiliki akses'}, status=403)
-
-    patterns = ['INVOICE_*.pdf', 'SURAT_JALAN_*.pdf', 'CHECKLIST_*.pdf', 'Jadwal_Harian_*.pdf']
-    files = []
-    for pattern in patterns:
-        files.extend(glob.glob(os.path.join(settings.BASE_DIR, pattern)))
-
-    file_names = [os.path.basename(f) for f in files]
-    return JsonResponse({'count': len(file_names), 'files': file_names})
-
-
-@login_required(login_url='/login/')
-def cleanup_pdf(request):
-    if request.method != 'POST':
-        return JsonResponse({'error': 'Method not allowed'}, status=405)
-
-    if not request.user.is_superuser:
-        has_access = Auth.objects.filter(
-            user_id=request.user.user_id, menu_id='CLEANUP').exists()
-        if not has_access:
-            return JsonResponse({'error': 'Tidak memiliki akses'}, status=403)
-
-    patterns = ['INVOICE_*.pdf', 'SURAT_JALAN_*.pdf', 'CHECKLIST_*.pdf', 'Jadwal_Harian_*.pdf']
-    deleted = 0
-    errors = []
-    for pattern in patterns:
-        for filepath in glob.glob(os.path.join(settings.BASE_DIR, pattern)):
-            try:
-                os.remove(filepath)
-                deleted += 1
-            except Exception as e:
-                errors.append(os.path.basename(filepath))
-
-    return JsonResponse({'success': True, 'deleted': deleted, 'errors': errors})
+def _pdf_response(pdf_buffer, filename):
+    """Serve a PDF built in memory, so no file is left on disk."""
+    pdf_buffer.seek(0)
+    return FileResponse(pdf_buffer, content_type='application/pdf', filename=filename)
 
 
 # ---------------------------------------------------------------------------

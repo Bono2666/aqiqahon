@@ -586,6 +586,7 @@ document.addEventListener('DOMContentLoaded', function() {
             html += '</div></div>';
 
             document.getElementById('modal-detail-body').innerHTML = html;
+            if (window.initTime24) window.initTime24(document.getElementById('modal-detail-body'));
             var badgeEl = document.getElementById('badge-schedule-status');
             var scheduleStatusColors = {
                 'UNSCHEDULED': '#6c757d', 'SCHEDULED': '#ffc107',

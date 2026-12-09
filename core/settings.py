@@ -58,6 +58,7 @@ MIDDLEWARE = [
 ROOT_URLCONF = 'core.urls'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'home'
+CSRF_FAILURE_VIEW = 'authentication.views.csrf_failure'
 TEMPLATE_DIR = os.path.join(BASE_DIR, 'apps/templates')
 
 TEMPLATES = [

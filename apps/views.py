@@ -27,6 +27,7 @@ from . import host
 from django.core.paginator import Paginator
 from PyPDF2 import PdfMerger
 from django.conf import settings
+from django.views.decorators.csrf import csrf_exempt
 from xhtml2pdf import pisa
 from django.template.loader import get_template
 from django.utils.text import Truncator
@@ -4839,6 +4840,9 @@ def customer_detail_delete(request, _id):
     return HttpResponseRedirect(reverse('customer-view', args=[_id, '0']))
 
 
+# Form pesanan publik (tanpa login): sering dibuka dari browser bawaan WhatsApp/Instagram
+# yang tidak menyimpan cookie CSRF. Tidak ada sesi login yang perlu dilindungi CSRF di sini.
+@csrf_exempt
 def order_add(request, _reg):
     # URL: order/new/<cabang>/ atau order/new/<cabang>/<nomor urut>/ (tujuan form setelah dibuka).
     parts = [p for p in _reg.split('/') if p]
@@ -4898,6 +4902,7 @@ def order_add(request, _reg):
     return render(request, 'home/order_add.html', context)
 
 
+@csrf_exempt  # form pesanan publik, lihat order_add
 def order_update(request, _id):
     order = Order.objects.get(order_id=_id)
 
@@ -4943,6 +4948,19 @@ def _order_package_redirect(order_id):
     return HttpResponseRedirect(reverse('order-package-add', args=[order_id, '0', '0', '0', 0]))
 
 
+def _order_incomplete_redirect(order):
+    """Pesanan publik yang belum punya data anak/paket (mis. semua paket dihapus lalu Back
+    ke Konfirmasi): kembalikan ke langkah yang masih kurang, jangan sampai terkirim kosong."""
+    if order.order_status != 'PENDING':
+        return None
+    if not OrderChild.objects.filter(order_id=order.order_id).exists():
+        return _order_child_redirect(order.order_id)
+    if not OrderPackage.objects.filter(order_id=order.order_id).exists():
+        return _order_package_redirect(order.order_id)
+    return None
+
+
+@csrf_exempt  # form pesanan publik, lihat order_add
 def order_child_add(request, _id, _add):
     try:
         last_child = OrderChild.objects.filter(order_id=_id).last()
@@ -5043,6 +5061,7 @@ def order_cs_child_add(request, _id):
     return HttpResponseRedirect(reverse('order-view', args=[_id, '0', '0', '0', '0']))
 
 
+@csrf_exempt  # form pesanan publik, lihat order_add
 def order_child_update(request, _id, _child, _add):
     child = OrderChild.objects.filter(order_id=_id, id=_child).first()
     if child is None:
@@ -5157,6 +5176,7 @@ def order_child_cs_delete(request, _id, _child):
     return HttpResponseRedirect(reverse('order-view', args=[_id, '0', '0', '0', '0']))
 
 
+@csrf_exempt  # form pesanan publik, lihat order_add
 def order_package_add(request, _id, _cat, _pack, _type, _add):
     branch_order = Order.objects.filter(order_id=_id).first()
     categories = _categories_for_order(branch_order, _cat)
@@ -5498,6 +5518,7 @@ def order_cs_package_add(request, _id, _cat, _pack, _type):
     return HttpResponseRedirect(reverse('order-view', args=[_id, '0', '0', '0', '0']))
 
 
+@csrf_exempt  # form pesanan publik, lihat order_add
 def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
     branch_order = Order.objects.filter(order_id=_id).first()
     categories = _categories_for_order(branch_order, _cat)
@@ -6224,8 +6245,12 @@ def _refresh_order_payment_status(order_id):
     order.save()
 
 
+@csrf_exempt  # form pesanan publik, lihat order_add
 def order_confirm_update(request, _id):
     order = Order.objects.get(order_id=_id)
+    incomplete = _order_incomplete_redirect(order)
+    if incomplete:
+        return incomplete
     last_package = OrderPackage.objects.filter(order_id=_id).last()
     got_promo, gifts = _get_order_promo_options(order)
 
@@ -6260,6 +6285,9 @@ def order_confirm_update(request, _id):
 
 def order_confirm(request, _id):
     order = Order.objects.get(order_id=_id)
+    incomplete = _order_incomplete_redirect(order)
+    if incomplete:
+        return incomplete
     child = OrderChild.objects.filter(order_id=_id)
     package = OrderPackage.objects.filter(order_id=_id)
 
@@ -6274,6 +6302,9 @@ def order_confirm(request, _id):
 
 def order_submit(request, _id):
     order = Order.objects.get(order_id=_id)
+    incomplete = _order_incomplete_redirect(order)
+    if incomplete:
+        return incomplete
     order.order_status = 'DRAFT' if order.order_status == 'PENDING' else order.order_status
     order.save()
 

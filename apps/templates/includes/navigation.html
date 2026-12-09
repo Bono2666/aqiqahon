@@ -465,10 +465,11 @@ body:not(.dark-page) .reminder-empty {
       .catch(function() {});
   }
 
-  updateCleanupBadge();
-
   var cleanupBtn = document.getElementById('cleanupBtn');
   if (cleanupBtn) {
+    // Hanya user yang punya akses Clean Up (tombolnya tampil); user lain akan mendapat 403.
+    updateCleanupBadge();
+
     cleanupBtn.addEventListener('click', function() {
       var modal = new bootstrap.Modal(document.getElementById('cleanupModal'));
       modal.show();

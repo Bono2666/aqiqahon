@@ -73,6 +73,32 @@
 
 {% block extrascript %}
     <script type="application/javascript">
+        // Cegah form login terkirim dua kali (tombol ditekan berulang di HP):
+        // kiriman kedua memakai token lama dan ditolak server.
+        (function () {
+            var loginForm = document.querySelector('form[method="post"]');
+            if (!loginForm) return;
+            loginForm.addEventListener('submit', function (event) {
+                if (loginForm.dataset.submitted === '1') {
+                    event.preventDefault();
+                    return;
+                }
+                loginForm.dataset.submitted = '1';
+                var button = loginForm.querySelector('button[type="submit"]');
+                if (button) {
+                    button.disabled = true;
+                    button.textContent = 'Memproses...';
+                }
+            });
+            // Halaman dipulihkan dari cache browser (tombol Back): aktifkan lagi tombolnya.
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    loginForm.dataset.submitted = '';
+                    var button = loginForm.querySelector('button[type="submit"]');
+                    if (button) { button.disabled = false; button.textContent = 'Sign in'; }
+                }
+            });
+        })();
         {% if form.username.errors %}
             notification.danger("{{ form.username.errors }}", 'top', 'right');
         {% endif %}

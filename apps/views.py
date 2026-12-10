@@ -6,7 +6,8 @@ import os
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.db import connection, IntegrityError
-from django.http import HttpResponseRedirect, JsonResponse, FileResponse
+from django.http import HttpResponseRedirect, JsonResponse
+from django.utils.http import content_disposition_header
 from django.shortcuts import render
 from django.urls import reverse
 from django.forms.models import modelformset_factory
@@ -9134,9 +9135,15 @@ def jadwal_print_daily(request):
 
 
 def _pdf_response(pdf_buffer, filename):
-    """Serve a PDF built in memory, so no file is left on disk."""
-    pdf_buffer.seek(0)
-    return FileResponse(pdf_buffer, content_type='application/pdf', filename=filename)
+    """Serve a PDF built in memory, so no file is left on disk.
+
+    Not FileResponse: LiteSpeed sends those through wsgi.file_wrapper, which
+    needs a real file and fails on a BytesIO (io.UnsupportedOperation: fileno).
+    """
+    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+    filename = ' '.join(filename.split())  # a line break is not allowed in a header
+    response['Content-Disposition'] = content_disposition_header(False, filename)
+    return response
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,19 @@
+{% load user_agents %}
+{% comment %}
+Kotak Aktif (dan Ikut Promo jika with_promo) untuk HP: di HP header hanya berisi menu titik tiga.
+Tanpa kotak ini, menyimpan dari HP membuat data jadi tidak aktif.
+{% endcomment %}
+{% if request|is_mobile %}
+<div class="d-flex mb-2" style="gap: 1.5rem;">
+    <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="active" id="id-active" {% if crud == 'view' %}disabled{% endif %} {% if data.active or request.POST.active %}checked{% endif %}>
+        <label class="form-check-label" for="id-active">Aktif</label>
+    </div>
+    {% if with_promo %}
+    <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="promo" id="id-promo" {% if crud == 'view' %}disabled{% endif %} {% if data.promo or request.POST.promo %}checked{% endif %}>
+        <label class="form-check-label" for="id-promo">Ikut Promo</label>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

@@ -730,7 +730,7 @@ class FormPackage(ModelForm):
 
     class Meta:
         model = Package
-        exclude = ['areas', 'snack_box', 'entry_date', 'entry_by', 'update_date', 'update_by']
+        exclude = ['areas', 'snack_box', 'snack_options', 'entry_date', 'entry_by', 'update_date', 'update_by']
 
 
 class FormPackageUpdate(ModelForm):
@@ -763,7 +763,7 @@ class FormPackageUpdate(ModelForm):
 
     class Meta:
         model = Package
-        exclude = ['package_id', 'areas', 'snack_box', 'entry_date',
+        exclude = ['package_id', 'areas', 'snack_box', 'snack_options', 'entry_date',
                    'entry_by', 'update_date', 'update_by']
 
 

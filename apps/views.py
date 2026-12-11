@@ -1975,6 +1975,21 @@ def _packages_for_order(order, category, exclude_ids=None):
     return packages.distinct()
 
 
+def _packages_for_edit(order, category, exclude_ids, current_id):
+    """Pilihan paket saat mengubah paket di pesanan.
+
+    Paket yang sudah dipesan (current_id) tetap ada di pilihan walaupun tidak lagi
+    berlaku untuk cabang pesanan, supaya pesanan lama tetap bisa diubah.
+    """
+    packages = list(_packages_for_order(order, category, exclude_ids))
+    if current_id and current_id not in [p.package_id for p in packages]:
+        current = Package.objects.filter(package_id=current_id, category=category).first()
+        if current and not _branch_packages(order).filter(package_id=current_id).exists():
+            current.package_name += ' (pilihan lama)'
+            packages.append(current)
+    return packages
+
+
 def _categories_for_order(order, selected_category=None):
     """Kategori aktif yang punya paket untuk cabang pesanan (kategori terpilih tetap tampil)."""
     available = Q(category_id__in=_branch_packages(order).values('category_id'))
@@ -1988,14 +2003,28 @@ def _save_package_areas(package, request):
     package.areas.set(AreaSales.objects.filter(area_id__in=area_ids))
 
 
+def _snack_master():
+    return Equipment.objects.filter(tipe='Snack').order_by('equipment_id')
+
+
+def _save_package_snacks(package, request):
+    package.snack_options.set(_snack_master().filter(
+        equipment_id__in=request.POST.getlist('snack_options')))
+
+
 SNACK_MAX_CHOICES = 4
 
 
 def _snack_options(package):
-    """Pilihan snack (master Perlengkapan tipe Snack) untuk paket snack box."""
+    """Pilihan snack (master Perlengkapan tipe Snack) untuk paket snack box.
+
+    Paket tanpa daftar snack sendiri memakai semua snack.
+    """
     if package is None or not getattr(package, 'snack_box', False):
         return None
-    return Equipment.objects.filter(tipe='Snack').order_by('equipment_id')
+    snacks = _snack_master()
+    own = snacks.filter(snack_packages=package)
+    return own if own.exists() else snacks
 
 
 def _posted_snacks(request, package):
@@ -2073,6 +2102,8 @@ def package_add(request):
     dashboards = Dashboard.objects.filter(active=True).order_by('display_order', 'dashboard_id')
     areas = AreaSales.objects.all().order_by('area_name')
     selected_areas = request.POST.getlist('areas') if request.POST else []
+    snack_master = _snack_master()
+    selected_snack_options = request.POST.getlist('snack_options') if request.POST else []
     if request.POST:
         form = FormPackage(request.POST, request.FILES)
         if form.is_valid():
@@ -2093,6 +2124,7 @@ def package_add(request):
                 new.dashboard_id = dashboard_id
             new.save()
             _save_package_areas(new, request)
+            _save_package_snacks(new, request)
             return HttpResponseRedirect(reverse('package-view', args=[new.package_id, ]))
         else:
             message = form.errors
@@ -2103,6 +2135,8 @@ def package_add(request):
                 'dashboards': dashboards,
                 'areas': areas,
                 'selected_areas': selected_areas,
+                'snack_master': snack_master,
+                'selected_snack_options': selected_snack_options,
                 'notif': order_notification(request),
                 'segment': 'package',
                 'group_segment': 'master',
@@ -2122,6 +2156,8 @@ def package_add(request):
             'dashboards': dashboards,
             'areas': areas,
             'selected_areas': selected_areas,
+            'snack_master': snack_master,
+            'selected_snack_options': selected_snack_options,
             'notif': order_notification(request),
             'segment': 'package',
             'group_segment': 'master',
@@ -4166,6 +4202,7 @@ def package_update(request, _id):
             update.female_price = request.POST.get('female_price')
             update.save()
             _save_package_areas(update, request)
+            _save_package_snacks(update, request)
             return HttpResponseRedirect(reverse('package-view', args=[_id, ]))
     else:
         form = FormPackageUpdate(instance=packages)
@@ -4179,6 +4216,8 @@ def package_update(request, _id):
         'dashboards': dashboards,
         'areas': areas,
         'selected_areas': request.POST.getlist('areas') if request.POST else list(packages.areas.values_list('area_id', flat=True)),
+        'snack_master': _snack_master(),
+        'selected_snack_options': request.POST.getlist('snack_options') if request.POST else list(packages.snack_options.values_list('equipment_id', flat=True)),
         'selected_rice': selected_rice,
         'selected_cuisine': selected_cuisine,
         'selected_subcuisine': selected_subcuisine,
@@ -4281,6 +4320,7 @@ def package_duplicate(request):
         update_by=user_id,
     )
     new_package.areas.set(original.areas.all())
+    new_package.snack_options.set(original.snack_options.all())
 
     rice_items = Rice.objects.filter(package=original)
     Rice.objects.bulk_create([
@@ -5557,12 +5597,12 @@ def order_cs_package_add(request, _id, _cat, _pack, _type):
 def order_package_update(request, _id, _package, _cat, _pack, _type, _add):
     branch_order = Order.objects.filter(order_id=_id).first()
     categories = _categories_for_order(branch_order, _cat)
-    packages = _packages_for_order(branch_order, _cat, OrderPackage.objects.filter(
-        order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack)) if _cat != '0' else None
     package = OrderPackage.objects.filter(order_id=_id, id=_package).first()
     if package is None:
         # Paket sudah dihapus (mis. tombol Back setelah Hapus).
         return _order_package_redirect(_id)
+    packages = _packages_for_edit(branch_order, _cat, OrderPackage.objects.filter(
+        order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack), package.package_id) if _cat != '0' else None
     box_types = Pack.objects.filter(package=_pack) if _pack != '0' else None
     main_cuisines = MainCuisine.objects.filter(package=_pack)
     sub_cuisines = SubCuisine.objects.filter(package=_pack)
@@ -6567,8 +6607,6 @@ def order_view(request, _id, _cat, _pack, _type, _crud):
     category = _categories_for_order(order, _cat)
     packages = _packages_for_order(order, _cat, OrderPackage.objects.filter(
         order_id=_id).values_list('package_id', flat=True)) if _cat != '0' else None
-    packages_upd = _packages_for_order(order, _cat, OrderPackage.objects.filter(
-        order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack)) if _cat != '0' else None
     box = Pack.objects.filter(package=_pack) if _pack != '0' else None
     main_cuisines = MainCuisine.objects.filter(package=_pack)
     sub_cuisines = SubCuisine.objects.filter(package=_pack)
@@ -6585,6 +6623,9 @@ def order_view(request, _id, _cat, _pack, _type, _crud):
         package_id=_pack) if _pack != '0' else None
     upd_package = OrderPackage.objects.get(order_id=_id, id=_crud) if _crud not in [
         '0', 'add'] else None
+    packages_upd = _packages_for_edit(order, _cat, OrderPackage.objects.filter(
+        order_id=_id).values_list('package_id', flat=True).exclude(package_id=_pack),
+        upd_package.package_id if upd_package else None) if _cat != '0' else None
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT apps_addon.equipment_id, equipment_name, extra_price, q_addon.equipment_id, q_addon.quantity FROM apps_equipment INNER JOIN apps_addon ON apps_equipment.equipment_id = apps_addon.equipment_id LEFT JOIN (SELECT * FROM apps_orderpackageaddon WHERE order_id = '" + str(_id) + "' AND package_id = '" + str(_pack) + "') AS q_addon ON apps_addon.equipment_id = q_addon.equipment_id WHERE apps_addon.package_id = '" + str(_pack) + "' ORDER BY equipment_name")

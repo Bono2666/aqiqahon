@@ -179,6 +179,8 @@ class Package(models.Model):
     areas = models.ManyToManyField('AreaSales', blank=True, related_name='packages')
     # Paket berisi snack box: pemesan memilih snack (master Perlengkapan tipe Snack).
     snack_box = models.BooleanField(default=False)
+    # Snack yang bisa dipilih pada paket ini. Kosong = semua snack.
+    snack_options = models.ManyToManyField(Equipment, blank=True, related_name='snack_packages')
     entry_date = models.DateTimeField(null=True)
     entry_by = models.CharField(max_length=50, null=True)
     update_date = models.DateTimeField(null=True, blank=True)

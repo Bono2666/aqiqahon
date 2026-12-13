@@ -600,7 +600,7 @@ document.addEventListener('DOMContentLoaded', function() {
             html += '<div class="col-md-4"><div class="shadow-none mb-2"><label class="form-control-label">CS</label><input type="text" class="form-control form-control-sm" value="' + props.cs + '" disabled></div></div>';
             html += '</div>';
             html += '<div class="row">';
-            html += '<div class="col-md-12"><div class="shadow-none mb-2"><label class="form-control-label">Sisa Masakan</label><textarea id="edit-leftover-food" class="form-control form-control-sm" rows="2" placeholder="Masukkan sisa masakan">' + (props.leftover_food || '') + '</textarea></div></div>';
+            html += '<div class="col-md-12"><div class="shadow-none mb-2"><label class="form-control-label">Sisa Masakan</label><textarea id="edit-leftover-food" class="form-control form-control-sm" rows="2" maxlength="50" placeholder="Masukkan sisa masakan (tercetak di checklist)">' + (props.leftover_food || '') + '</textarea></div></div>';
             html += '</div>';
             html += '</div></div>';
 

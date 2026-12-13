@@ -8148,6 +8148,8 @@ def order_bap(request, _id):
 def order_checklist(request, _id):
     order = Order.objects.get(order_id=_id)
     package = OrderPackage.objects.filter(order_id=_id)
+    # Sama dengan yang tampil di detail Jadwal.
+    leftover_note = ' '.join((order.orderleftoverfood_set.values_list('leftover_food', flat=True).first() or '').split())
 
     bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -8397,17 +8399,37 @@ def order_checklist(request, _id):
         pdf_file.drawString(140, y + 5, 'BAP & Kwitansi')
         y -= 5
         pdf_file.line(35, y, page_width - 35, y)
-        y -= 20
-        pdf_file.rect(40, y, 80, 15, stroke=True)
-        pdf_file.drawString(140, y + 5, 'Sisa Masakan Olahan Daging ......')
-        y -= 5
-        pdf_file.line(35, y, page_width - 35, y)
-        y -= 20
-        pdf_file.rect(40, y, 80, 15, stroke=True)
-        pdf_file.drawString(
-            140, y + 5, 'Sisa Masakan Olahan Tulangan & Jeroan ......')
-        y -= 5
-        pdf_file.line(35, y, page_width - 35, y)
+        if leftover_note and i == 0:
+            # Sisa masakan dari detail Jadwal (satu catatan per pesanan, dicetak di halaman pertama).
+            y -= 20
+            pdf_file.rect(40, y, 80, 15, stroke=True)
+            font, size = pdf_file._fontname, pdf_file._fontsize
+            label = 'Sisa Masakan: '
+            pdf_file.drawString(140, y + 5, label)
+            value_x = 140 + pdf_file.stringWidth(label, font, size)
+            max_w = page_width - 35 - value_x
+            text = leftover_note
+            if pdf_file.stringWidth(text, 'Helvetica-Bold', size) > max_w:
+                while text and pdf_file.stringWidth(text + '...', 'Helvetica-Bold', size) > max_w:
+                    text = text[:-1]
+                text = text.rstrip() + '...'
+            pdf_file.setFont('Helvetica-Bold', size)
+            pdf_file.drawString(value_x, y + 5, text)
+            pdf_file.setFont(font, size)
+            y -= 5
+            pdf_file.line(35, y, page_width - 35, y)
+        else:
+            y -= 20
+            pdf_file.rect(40, y, 80, 15, stroke=True)
+            pdf_file.drawString(140, y + 5, 'Sisa Masakan Olahan Daging ......')
+            y -= 5
+            pdf_file.line(35, y, page_width - 35, y)
+            y -= 20
+            pdf_file.rect(40, y, 80, 15, stroke=True)
+            pdf_file.drawString(
+                140, y + 5, 'Sisa Masakan Olahan Tulangan & Jeroan ......')
+            y -= 5
+            pdf_file.line(35, y, page_width - 35, y)
 
         pdf_file.setFont("Helvetica-Bold", 8)
         pdf_file.drawString(title_x, y2, 'CATATAN LAINNYA')

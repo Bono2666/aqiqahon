@@ -648,6 +648,37 @@ class Position(models.Model):
         return self.position_name
 
 
+class Driver(models.Model):
+    """Daftar driver untuk dipilih di Jadwal (Order.driver tetap menyimpan nama sebagai teks)."""
+    driver_id = models.BigAutoField(primary_key=True)
+    driver_name = models.CharField(max_length=50, unique=True)
+    phone = models.CharField(max_length=20, null=True, blank=True)
+    # Jasa pengiriman pihak ketiga / diambil sendiri: tidak dicek bentrok jadwal.
+    is_vendor = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    entry_date = models.DateTimeField(null=True)
+    entry_by = models.CharField(max_length=50, null=True)
+    update_date = models.DateTimeField(null=True)
+    update_by = models.CharField(max_length=50, null=True)
+
+    class Meta:
+        ordering = ['driver_name']
+
+    def save(self, *args, **kwargs):
+        self.driver_name = ' '.join((self.driver_name or '').split())
+        user = get_current_user()
+        by = getattr(user, 'user_id', None) or 'system'
+        if not self.entry_date:
+            self.entry_date = timezone.now()
+            self.entry_by = by
+        self.update_date = timezone.now()
+        self.update_by = by
+        super(Driver, self).save(*args, **kwargs)
+
+    def __str__(self):
+        return self.driver_name
+
+
 class Menu(models.Model):
     menu_id = models.CharField(max_length=50, primary_key=True)
     menu_name = models.CharField(max_length=50)

@@ -1,0 +1,86 @@
+{% extends 'layouts/base.html' %}
+
+{% block title %} Tambah Driver {% endblock title %}
+
+{% block content %}
+
+{% load user_agents %}
+
+<div class="container-fluid mt-0">
+    <div class="row">
+        <div class="col-xl-12 order-xl-1">
+            <form action="{% url 'driver-add' %}" method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="card {% if request|is_mobile %}mb-6 z-index-0{% else %}mb-4{% endif %}">
+                    <div class="card-header">
+                        <div class="row">
+                            <div class="{% if request|is_mobile %}col-11{% else %}col-6{% endif %} d-flex align-items-center">
+                                <h4 class="mb-2">Tambah Driver</h4>
+                            </div>
+                            <div class="{% if request|is_mobile %}col-1{% else %}col-6{% endif %} text-end">
+                                {% if request|is_mobile %}
+                                <div class="dropdown float-lg-end pe-2">
+                                    <a class="cursor-pointer text-body" id="dropdownTable">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </a>
+                                    <ul class="dropdown-menu dropdown-menu-end px-2 py-3 ms-sm-n4 ms-n5 z-index-3" aria-labelledby="dropdownTable">
+                                        <li><button type="submit" class="dropdown-item border-radius-md text-body">Simpan</button></li>
+                                        <li><a class="dropdown-item border-radius-md" href="{% url 'driver-index' %}">Batal</a></li>
+                                    </ul>
+                                </div>
+                                {% else %}
+                                <input type="checkbox" class="cursor-pointer border mt-4" name="active" {% if data.active %}checked{% endif %}/>
+                                <label class="form-control-label mt-4 me-4">Aktif</label>
+                                <button type="submit" class="btn btn-sm bg-gradient-primary mb-0"><i class="fas fa-save"></i>&nbsp;&nbsp;Simpan</button>
+                                <a href="{% url 'driver-index' %}" class="btn btn-sm bg-gradient-dark mb-0"><i class="fas fa-reply"></i>&nbsp;&nbsp;Batal</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        {% include 'includes/mobile_status.html' %}
+                        <div class="pl-lg-0">
+                            {% if form.non_field_errors %}<div class="text-sm text-danger mb-2">{{ form.non_field_errors }}</div>{% endif %}
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="shadow-none">
+                                        {{ form.driver_name.label_tag }}{{ form.driver_name }}
+                                        <div class="text-sm text-danger">{{ form.driver_name.errors }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="shadow-none">
+                                        {{ form.phone.label_tag }}{{ form.phone }}
+                                        <div class="text-sm text-danger">{{ form.phone.errors }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-12">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="is_vendor" id="id_is_vendor" {% if crud == 'view' %}disabled{% endif %} {% if form.is_vendor.value %}checked{% endif %}>
+                                        <label class="form-check-label" for="id_is_vendor">{{ form.is_vendor.label }}</label>
+                                    </div>
+                                    <p class="text-xs text-secondary mb-0">Contoh: Grab, Lalamove, atau pesanan diambil sendiri. Pilihan ini tidak memicu peringatan bentrok di Jadwal.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock content %}
+
+{% block javascripts %}
+<script>
+    let btn_menu = document.getElementById('dropdownTable');
+    if (btn_menu) {
+        btn_menu.addEventListener('click', function() {
+            this.nextElementSibling.classList.toggle('show');
+        });
+    }
+</script>
+{% endblock javascripts %}

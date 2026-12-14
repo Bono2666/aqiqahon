@@ -1616,6 +1616,83 @@ def equipment_delete(request, _id):
     return HttpResponseRedirect(reverse('equipment-index'))
 
 
+def _driver_context(request, **extra):
+    context = {
+        'notif': order_notification(request),
+        'segment': 'driver',
+        'group_segment': 'master',
+        'role': Auth.objects.filter(user_id=request.user.user_id).values_list('menu_id', flat=True),
+        'btn': Auth.objects.filter(user_id=request.user.user_id, menu_id='DRIVER').first() if not request.user.is_superuser else Auth.objects.all(),
+    }
+    context.update(extra)
+    return context
+
+
+def _driver_can(request, action):
+    if request.user.is_superuser:
+        return True
+    return Auth.objects.filter(user_id=request.user.user_id, menu_id='DRIVER', **{action: True}).exists()
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='DRIVER')
+def driver_index(request):
+    return render(request, 'home/driver_index.html', _driver_context(
+        request, data=Driver.objects.all(), crud='index'))
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='DRIVER')
+def driver_add(request):
+    if not _driver_can(request, 'add'):
+        return HttpResponseRedirect(reverse('driver-index'))
+    form = FormDriver(request.POST or None)
+    if request.POST and form.is_valid():
+        add = form.save(commit=False)
+        add.active = bool(request.POST.get('active'))
+        add.save()
+        return HttpResponseRedirect(reverse('driver-index'))
+    data = {'active': not request.POST or bool(request.POST.get('active'))}
+    return render(request, 'home/driver_add.html', _driver_context(request, form=form, data=data, crud='add'))
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='DRIVER')
+def driver_view(request, _id):
+    driver = Driver.objects.filter(pk=_id).first()
+    if driver is None:
+        return HttpResponseRedirect(reverse('driver-index'))
+    return render(request, 'home/driver_view.html', _driver_context(
+        request, form=FormDriver(instance=driver), data=driver, crud='view'))
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='DRIVER')
+def driver_update(request, _id):
+    driver = Driver.objects.filter(pk=_id).first()
+    if driver is None:
+        return HttpResponseRedirect(reverse('driver-index'))
+    if not _driver_can(request, 'edit'):
+        return HttpResponseRedirect(reverse('driver-view', args=[_id]))
+    form = FormDriver(request.POST or None, instance=driver)
+    if request.POST and form.is_valid():
+        update = form.save(commit=False)
+        update.active = bool(request.POST.get('active'))
+        update.save()
+        return HttpResponseRedirect(reverse('driver-view', args=[_id]))
+    return render(request, 'home/driver_view.html', _driver_context(
+        request, form=form, data=driver, crud='update'))
+
+
+@login_required(login_url='/login/')
+@role_required(allowed_roles='DRIVER')
+def driver_delete(request, _id):
+    if _driver_can(request, 'delete'):
+        # Pesanan menyimpan nama driver sebagai teks, jadi riwayat pesanan tidak berubah.
+        Driver.objects.filter(pk=_id).delete()
+    return HttpResponseRedirect(reverse('driver-index'))
+
+
 @login_required(login_url='/login/')
 @role_required(allowed_roles='CATEGORY')
 def category_index(request):
@@ -8479,6 +8556,7 @@ def jadwal_index(request):
         'role': Auth.objects.filter(user_id=request.user.user_id).values_list('menu_id', flat=True),
         'btn': Auth.objects.get(user_id=request.user.user_id, menu_id='JADWAL') if not request.user.is_superuser else Auth.objects.all(),
         'areas': AreaSales.objects.filter(area_id__in=area_ids),
+        'drivers': list(Driver.objects.filter(active=True).values('driver_name', 'is_vendor')),
     }
     return render(request, 'home/jadwal_index.html', context)
 
@@ -8609,6 +8687,55 @@ def jadwal_events(request):
     return JsonResponse(events, safe=False)
 
 
+DRIVER_CONFLICT_MINUTES = 60
+
+
+def _split_drivers(text):
+    """'BABAM & Didin, Eko' -> ['BABAM', 'DIDIN', 'EKO']"""
+    parts = re.split(r'\s*(?:&|,|/|\+|\bdan\b)\s*', text or '', flags=re.IGNORECASE)
+    return [' '.join(p.split()).upper() for p in parts if p.strip()]
+
+
+def _time_minutes(value):
+    """'07:20' -> 440; kosong / '00:00' (belum diisi) -> None."""
+    try:
+        hour, minute = str(value).strip().split(':')[:2]
+        minutes = int(hour) * 60 + int(minute)
+    except (ValueError, AttributeError):
+        return None
+    return minutes or None
+
+
+def _driver_conflicts(order, driver_text, departure_time):
+    """Pesanan lain di hari yang sama dengan driver yang sama dan jam berangkat berdekatan."""
+    start = _time_minutes(departure_time)
+    if start is None or not order.delivery_date:
+        return []
+    vendors = {n.upper() for n in Driver.objects.filter(is_vendor=True).values_list('driver_name', flat=True)}
+    names = set(_split_drivers(driver_text)) - vendors
+    if not names:
+        return []
+    others = Order.objects.filter(delivery_date__date=order.delivery_date.date()).exclude(
+        order_id=order.order_id).exclude(order_status__in=['PENDING', 'DRAFT', 'BATAL']).exclude(
+        schedule_status='CANCELLED').exclude(driver__isnull=True).exclude(driver='').select_related('regional')
+    conflicts = []
+    for other in others:
+        other_start = _time_minutes(other.departure_time)
+        if other_start is None or abs(other_start - start) >= DRIVER_CONFLICT_MINUTES:
+            continue
+        same = [n for n in _split_drivers(other.driver) if n in names]
+        if same:
+            conflicts.append({
+                'order_id': other.order_id,
+                'customer_name': other.customer_name,
+                'area_name': other.regional.area_name if other.regional else '',
+                'departure_time': other.departure_time,
+                'drivers': ', '.join(same),
+            })
+    conflicts.sort(key=lambda c: c['departure_time'])
+    return conflicts
+
+
 @login_required(login_url='/login/')
 def jadwal_save(request, order_id):
     if request.method != 'POST':
@@ -8621,9 +8748,26 @@ def jadwal_save(request, order_id):
 
         data = json.loads(request.body)
         order = Order.objects.get(order_id=order_id)
-        driver = data.get('driver', '').strip()
+        drivers = data.get('drivers')
+        if isinstance(drivers, list):
+            names = []
+            for name in drivers:
+                name = ' '.join(str(name or '').split())
+                if name and name.upper() not in [n.upper() for n in names]:
+                    names.append(name)
+            driver = ' & '.join(names)
+        else:
+            driver = (data.get('driver') or '').strip()
+        if len(driver) > 100:
+            return JsonResponse({'success': False, 'error': 'Terlalu banyak driver dipilih (maksimal 100 karakter).'}, status=400)
         departure_time = data.get('departure_time', '00:00')
         schedule_status = data.get('schedule_status', 'UNSCHEDULED')
+
+        changed = driver != (order.driver or '') or departure_time != (order.departure_time or '')
+        if changed and not data.get('ignore_conflict'):
+            conflicts = _driver_conflicts(order, driver, departure_time)
+            if conflicts:
+                return JsonResponse({'success': False, 'conflicts': conflicts})
 
         order.driver = driver
         order.departure_time = departure_time

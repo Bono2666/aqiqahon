@@ -1,3 +1,4 @@
+import re
 from django import forms
 from django.forms import ModelForm
 from apps.models import *
@@ -1354,3 +1355,34 @@ class FormCashInUpdate(ModelForm):
             'evidence': forms.FileInput(attrs={'class': 'form-control form-control-sm'}),
             'cashin_note': forms.Textarea(attrs={'class': 'form-control form-control-sm', 'rows': 3}),
         }
+
+
+class FormDriver(ModelForm):
+    def __init__(self, *args, **kwargs):
+        super(FormDriver, self).__init__(*args, **kwargs)
+        self.label_suffix = ''
+        self.fields['driver_name'].label = 'Nama Driver'
+        self.fields['phone'].label = 'No. Telepon'
+        self.fields['is_vendor'].label = 'Jasa pengiriman / diambil sendiri (tidak dicek bentrok jadwal)'
+        self.fields['driver_name'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'maxlength': 50, 'autocomplete': 'off'})
+        self.fields['phone'].widget = forms.TextInput(
+            {'class': 'form-control-sm', 'maxlength': 20, 'inputmode': 'tel', 'autocomplete': 'off'})
+        self.fields['is_vendor'].widget = forms.CheckboxInput({'class': 'form-check-input'})
+
+    def clean_driver_name(self):
+        name = ' '.join((self.cleaned_data.get('driver_name') or '').split())
+        if not name:
+            raise forms.ValidationError('Nama driver wajib diisi.')
+        if re.search(r'[&,/+]', name):
+            raise forms.ValidationError('Isi satu nama saja (tanpa &, koma, atau /).')
+        same = Driver.objects.filter(driver_name__iexact=name)
+        if self.instance.pk:
+            same = same.exclude(pk=self.instance.pk)
+        if same.exists():
+            raise forms.ValidationError('Nama driver sudah ada.')
+        return name
+
+    class Meta:
+        model = Driver
+        fields = ['driver_name', 'phone', 'is_vendor']

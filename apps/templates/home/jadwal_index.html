@@ -400,6 +400,7 @@
 {% endblock content %}
 
 {% block javascripts %}
+{{ drivers|json_script:"drivers-data" }}
 <!-- FullCalendar -->
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/locale-all.global.min.js"></script>
@@ -407,6 +408,63 @@
 document.addEventListener('DOMContentLoaded', function() {
     var calendarEl = document.getElementById('calendar');
     var isLoadingEvents = false;
+
+    var DRIVERS = JSON.parse(document.getElementById('drivers-data').textContent || '[]');
+
+    function escapeHtml(text) {
+        return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    }
+
+    function splitDrivers(text) {
+        return String(text || '').split(/\s*(?:&|,|\/|\+|\bdan\b)\s*/i)
+            .map(function(n) { return n.replace(/\s+/g, ' ').trim(); })
+            .filter(function(n) { return n; });
+    }
+
+    // Kotak centang driver dari Data Master; nama lama yang tidak ada di daftar tetap ditampilkan.
+    function driverPickerHtml(current) {
+        var chosen = splitDrivers(current);
+        var chosenUpper = chosen.map(function(n) { return n.toUpperCase(); });
+        var known = {};
+        var items = '';
+        DRIVERS.forEach(function(d, i) {
+            known[d.driver_name.toUpperCase()] = true;
+            var checked = chosenUpper.indexOf(d.driver_name.toUpperCase()) >= 0 ? ' checked' : '';
+            items += '<div class="form-check mb-0"><input class="form-check-input driver-check" type="checkbox" id="drv-' + i + '" value="' + escapeHtml(d.driver_name) + '"' + checked + '>' +
+                '<label class="form-check-label" for="drv-' + i + '">' + escapeHtml(d.driver_name) + (d.is_vendor ? ' <span class="text-xs text-secondary">(jasa)</span>' : '') + '</label></div>';
+        });
+        chosen.forEach(function(name, i) {
+            if (known[name.toUpperCase()]) return;
+            items += '<div class="form-check mb-0"><input class="form-check-input driver-check" type="checkbox" id="drv-old-' + i + '" value="' + escapeHtml(name) + '" checked>' +
+                '<label class="form-check-label" for="drv-old-' + i + '">' + escapeHtml(name) + ' <span class="text-xs text-warning">(tidak ada di daftar)</span></label></div>';
+        });
+        if (!items) {
+            items = '<span class="text-xs text-secondary">Belum ada data driver. Tambahkan di menu Data Master &rarr; Driver.</span>';
+        }
+        return '<div id="edit-drivers" class="d-flex flex-wrap border border-radius-md px-3 py-2" style="gap: .25rem 1.25rem; max-height: 170px; overflow-y: auto;">' + items + '</div>';
+    }
+
+    function selectedDrivers() {
+        return Array.prototype.map.call(document.querySelectorAll('#edit-drivers .driver-check:checked'), function(el) { return el.value; });
+    }
+
+    function showDriverConflicts(conflicts) {
+        var box = document.getElementById('driver-conflict');
+        var rows = conflicts.map(function(c) {
+            return '<li><strong>' + escapeHtml(c.drivers) + '</strong> sudah dijadwalkan untuk ' + escapeHtml(c.order_id) +
+                ' (' + escapeHtml(c.customer_name) + (c.area_name ? ', ' + escapeHtml(c.area_name) : '') + ') berangkat pukul <strong>' + escapeHtml(c.departure_time) + '</strong></li>';
+        }).join('');
+        box.innerHTML = '<div class="alert alert-warning text-white text-sm py-2 mb-2" role="alert">' +
+            '<div class="fw-bold mb-1"><i class="fas fa-exclamation-triangle me-1"></i>Jadwal driver bentrok</div>' +
+            '<ul class="mb-2 ps-3">' + rows + '</ul>' +
+            '<div>Pilih driver lain atau ubah jam berangkat lalu klik Simpan, atau ' +
+            '<button type="button" id="btn-simpan-tetap" class="btn btn-xs btn-white text-dark mb-0 ms-1 px-2 py-1">Tetap Simpan</button></div></div>';
+        box.classList.remove('d-none');
+        document.getElementById('btn-simpan-tetap').addEventListener('click', function() { window.saveSchedule(true); });
+        box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    }
 
     var urlPatterns = {
         view: "{% url 'order-view' '___' 0 0 0 0 %}",
@@ -590,15 +648,18 @@ document.addEventListener('DOMContentLoaded', function() {
             html += '<div class="col-md-4"><div class="shadow-none mb-2"><label class="form-control-label">Jam Tiba</label><input type="text" class="form-control form-control-sm" value="' + arrivalTime2 + '" disabled></div></div>';
             html += '</div>';
             html += '<div class="row">';
-            html += '<div class="col-md-4"><div class="shadow-none mb-2"><label class="form-control-label">Driver</label><input type="text" id="edit-driver" class="form-control form-control-sm" value="' + (props.driver || '') + '" placeholder="Nama driver"></div></div>';
-            html += '<div class="col-md-4"><div class="shadow-none mb-2"><label class="form-control-label">Status Jadwal</label><select id="edit-schedule-status" class="form-select form-select-sm">';
+            html += '<div class="col-md-6"><div class="shadow-none mb-2"><label class="form-control-label">Status Jadwal</label><select id="edit-schedule-status" class="form-select form-select-sm">';
             Object.keys(scheduleStatuses).forEach(function(key) {
                 var selected = key === props.schedule_status ? ' selected' : '';
                 html += '<option value="' + key + '"' + selected + '>' + scheduleStatuses[key] + '</option>';
             });
             html += '</select></div></div>';
-            html += '<div class="col-md-4"><div class="shadow-none mb-2"><label class="form-control-label">CS</label><input type="text" class="form-control form-control-sm" value="' + props.cs + '" disabled></div></div>';
+            html += '<div class="col-md-6"><div class="shadow-none mb-2"><label class="form-control-label">CS</label><input type="text" class="form-control form-control-sm" value="' + props.cs + '" disabled></div></div>';
             html += '</div>';
+            html += '<div class="row">';
+            html += '<div class="col-md-12"><div class="shadow-none mb-2"><label class="form-control-label">Driver</label>' + driverPickerHtml(props.driver) + '</div></div>';
+            html += '</div>';
+            html += '<div id="driver-conflict" class="d-none"></div>';
             html += '<div class="row">';
             html += '<div class="col-md-12"><div class="shadow-none mb-2"><label class="form-control-label">Sisa Masakan</label><textarea id="edit-leftover-food" class="form-control form-control-sm" rows="2" maxlength="50" placeholder="Masukkan sisa masakan (tercetak di checklist)">' + (props.leftover_food || '') + '</textarea></div></div>';
             html += '</div>';
@@ -752,9 +813,9 @@ document.addEventListener('DOMContentLoaded', function() {
         if (btnBatal) btnBatal.remove();
     };
 
-    window.saveSchedule = function() {
+    window.saveSchedule = function(ignoreConflict) {
         var orderId = document.getElementById('edit-order-id').value;
-        var driver = document.getElementById('edit-driver').value;
+        var drivers = selectedDrivers();
         var departureTime = document.getElementById('edit-departure-time').value;
         var scheduleStatus = document.getElementById('edit-schedule-status').value;
         var leftoverFood = document.getElementById('edit-leftover-food').value;
@@ -771,7 +832,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 'X-CSRFToken': csrfToken
             },
             body: JSON.stringify({
-                driver: driver,
+                drivers: drivers,
+                ignore_conflict: ignoreConflict === true,
                 departure_time: departureTime,
                 schedule_status: scheduleStatus,
                 leftover_food: leftoverFood
@@ -793,6 +855,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 window.cancelEdit();
                 bootstrap.Modal.getInstance(document.getElementById('modal-detail')).hide();
                 setTimeout(function() { window.location.reload(); }, 200);
+            } else if (data.conflicts && data.conflicts.length) {
+                showDriverConflicts(data.conflicts);
             } else {
                 alert('Gagal menyimpan data: ' + (data.error || 'Unknown error'));
             }

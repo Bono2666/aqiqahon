@@ -1,0 +1,106 @@
+{% extends 'layouts/base.html' %}
+
+{% block title %} Driver {% endblock title %}
+
+{% block content %}
+
+{% load user_agents %}
+
+<!-- Page content -->
+<div class="container-fluid py-0">
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-4 p-4">
+                <div class="row mb-4">
+                    <div class="{% if request|is_mobile %}col-11{% else %}col-6{% endif %} d-flex align-items-center">
+                        <h4 class="mb-2">Driver</h4>
+                    </div>
+                    <div class="{% if request|is_mobile %}col-1{% else %}col-6{% endif %} text-end">
+                        {% if request|is_mobile %}
+                        <div class="dropdown float-lg-end pe-2 {% if not btn.add and not request.user.is_superuser %}d-none{% endif %}">
+                            <a class="cursor-pointer text-body" id="dropdownTable">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end px-2 py-3 ms-sm-n4 ms-n5 z-index-3" aria-labelledby="dropdownTable">
+                                <li><a class="dropdown-item border-radius-md" href="{% url 'driver-add' %}">Tambah Driver</a></li>
+                            </ul>
+                        </div>
+                        {% else %}
+                        <a class="btn btn-sm bg-gradient-primary mb-0 {% if not btn.add and not request.user.is_superuser %}disabled{% endif %}" href="{% url 'driver-add' %}"><i class="fas fa-plus"></i>&nbsp;&nbsp;Tambah Driver</a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body px-0 pt-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table hover align-items-center mb-0" id="myTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Nama Driver</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">No. Telepon</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Jenis</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in data %}
+                                <tr data-href="{% url 'driver-view' item.driver_id %}" class="cursor-pointer">
+                                    <td><h6 class="mb-0 text-sm ps-3">{{ item.driver_name }}</h6></td>
+                                    <td><span class="text-sm">{{ item.phone|default:"-" }}</span></td>
+                                    <td><span class="text-sm">{% if item.is_vendor %}Jasa / diambil sendiri{% else %}Driver{% endif %}</span></td>
+                                    <td><span class="badge badge-sm {% if item.active %}bg-gradient-success{% else %}bg-gradient-secondary{% endif %}">{% if item.active %}Aktif{% else %}Nonaktif{% endif %}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock content %}
+
+{% block javascripts %}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    $(document).ready( function () {
+      $('#myTable').DataTable({
+        'language': {
+            'search': 'Cari: ',
+            'info': 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
+            'lengthMenu': 'Tampilkan _MENU_ data',
+            'infoEmpty': '',
+            'zeroRecords': 'Tidak ada data',
+            'paginate': {
+                'next': 'Selanjutnya',
+                'previous': 'Sebelumnya'
+            }
+        }
+      });
+      
+      btn = document.getElementsByClassName('paginate_button');
+      for (var i = 0; i < btn.length; i++) {
+          btn[i].classList.add('border-radius-top-start-circle', 'border-radius-bottom-end-circle', 'border-radius-top-end-circle', 'border-radius-bottom-start-circle');
+      }
+    } );
+
+    $(document).on('click', 'tbody tr', function() {
+        var href = $(this).data('href');
+        if(href) { // Check if href data exists
+            window.location = href;
+        } else {
+            console.log("No data in href");
+        }
+    });
+
+    let btn_menu = document.getElementById('dropdownTable');
+    if (btn_menu) {
+        btn_menu.addEventListener('click', function() {
+            this.nextElementSibling.classList.toggle('show');
+        });
+    }
+</script>
+
+{% endblock javascripts %}

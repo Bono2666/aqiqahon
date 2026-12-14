@@ -324,6 +324,12 @@
                 <span class="nav-link-text ms-1 {% if 'AREA' not in role and not request.user.is_superuser %}disabled{% endif %}">Cabang</span>
               </a>
             </li>
+            <li class="nav-item {% if 'driver' in segment %}active{% endif %} list-unstyled">
+              <a class="nav-link button cursor-pointer {% if 'DRIVER' not in role and not request.user.is_superuser %}disabled{% endif %}" {% if crud != 'add' and crud != 'update' %}href="{% url 'driver-index' %}"{% endif %}>
+                <span class="sidenav-mini-icon"><span class="dot"></span></span>
+                <span class="nav-link-text ms-1 {% if 'DRIVER' not in role and not request.user.is_superuser %}disabled{% endif %}">Driver</span>
+              </a>
+            </li>
             <li class="nav-item {% if 'position' in segment %}active{% endif %} list-unstyled">
               <a class="nav-link button cursor-pointer {% if 'POSITION' not in role and not request.user.is_superuser %}disabled{% endif %}" {% if crud != 'add' and crud != 'update' %}href="{% url 'position-index' %}"{% endif %}>
                 <span class="sidenav-mini-icon"><span class="dot"></span></span>

@@ -126,7 +126,7 @@
                                 <div class="col-md-4 {% if not box_types %}d-none{% endif %}">
                                     <div class="form-group shadow-none mb-0">
                                         <label for="box_type">Pilihan Kemasan</label>
-                                        <select name="box_type" class="form-control form-select-sm">
+                                        <select name="box_type" class="form-control form-select-sm" {% if box_types %}required{% endif %}>
                                             {% for box in box_types %}"
                                             <option value="{{ box.equipment.equipment_name }}" {% if data.box_type %}{% if box.equipment.equipment_name == data.box_type %}selected{% endif %}{% else %}{% if box.default == 1 %}selected{% endif %}{% endif %}>{{ box.equipment.equipment_name }}{% if box.extra_price > 0 %} (+ Rp {{ box.extra_price|intcomma }}/box){% endif %}</option>
                                             {% endfor %}
@@ -137,7 +137,7 @@
                                 <div class="col-md-4">
                                     <div class="form-group shadow-none mb-0">
                                         <label for="rice">Pilihan Nasi</label>
-                                        <select name="rice" class="form-control form-select-sm">
+                                        <select name="rice" class="form-control form-select-sm" required>
                                             <option value="">Pilih Nasi</option>
                                             {% for rice in rices %}"
                                             <option value="{{ rice.cuisine.cuisine_name }}" {% if data.rice %}{% if rice.cuisine.cuisine_name == data.rice %}selected{% endif %}{% else %}{% if rice.default == 1 %}selected{% endif %}{% endif %}>{{ rice.cuisine.cuisine_name }}{% if rice.extra_price > 0 %} (+ Rp {{ rice.extra_price|intcomma }}/box){% endif %}</option>
@@ -152,7 +152,7 @@
                                 <div class="col-md-4">
                                     <div class="form-group shadow-none mb-0">
                                         <label for="main_cuisine">Menu Daging</label>
-                                        <select name="main_cuisine" class="form-control form-select-sm">
+                                        <select name="main_cuisine" class="form-control form-select-sm" required>
                                             <option value="">Pilih Menu Daging</option>
                                             {% for cuisine in main_cuisines %}"
                                             <option value="{{ cuisine.cuisine.cuisine_name }}" {% if cuisine.cuisine.cuisine_name == data.main_cuisine %}selected{% endif %}>{{ cuisine.cuisine.cuisine_name }}{% if cuisine.extra_price > 0 %} (+ Rp {{ cuisine.extra_price|intcomma }}/paket){% endif %}</option>
@@ -165,7 +165,7 @@
                                 <div class="col-md-4">
                                     <div class="form-group shadow-none mb-0">
                                         <label for="sub_cuisine">Menu Olahan</label>
-                                        <select name="sub_cuisine" class="form-control form-select-sm">
+                                        <select name="sub_cuisine" class="form-control form-select-sm" required>
                                             <option value="">Pilih Menu Olahan</option>
                                             {% for cuisine in sub_cuisines %}"
                                             <option value="{{ cuisine.cuisine.cuisine_name }}" {% if cuisine.cuisine.cuisine_name == data.sub_cuisine %}selected{% endif %}>{{ cuisine.cuisine.cuisine_name }}{% if cuisine.extra_price > 0 %} (+ Rp {{ cuisine.extra_price|intcomma }}/box){% endif %}</option>

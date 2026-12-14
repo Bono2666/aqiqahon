@@ -7320,12 +7320,18 @@ def order_invoice(request, _id):
     pdf_file.drawString(title_x, 656, order.customer_phone + ' / ' +
                         order.customer_phone2 if order.customer_phone2 else order.customer_phone)
 
+    # Email (jika diisi) di bawah nomor telepon; alamat ikut turun satu baris.
+    address_top = 647
+    if (order.customer_email or '').strip():
+        pdf_file.drawString(title_x, 644, order.customer_email.strip())
+        address_top -= 12
+
     # Add customer address below customer phone
     y = _draw_wrapped_paragraph(
         pdf_file,
         order.customer_address,
         title_x,
-        647,
+        address_top,
         270,
         normalStyle,
     ) - 6
@@ -7421,6 +7427,12 @@ def order_invoice(request, _id):
             str_box = f"{pkg.package.box} Box ({pkg.box_type})"
         if row_sides or str_box:
             desc_lines.append(' - '.join(row_sides) + str_box)
+
+        if pkg.rice:
+            desc_lines.append(f"Nasi: {pkg.rice}")
+
+        if pkg.bag:
+            desc_lines.append(f"Kantong: {pkg.bag}")
 
         if pkg.snacks:
             desc_lines.append(f"Snack: {pkg.snacks}")
@@ -7638,6 +7650,15 @@ def order_invoice(request, _id):
     pdf_file.drawString(490 + 65 - total_str_width - 5, y + 5, total_str)
 
     y2 = y
+    # Bagian Syarat & Ketentuan, data anak, tanda tangan dan rekening bank
+    # dipindah ke halaman berikutnya jika tidak muat di sisa halaman ini.
+    bank_lines = len(_text_or_empty(region.bank_account).split('\n')) if region.bank_account else 0
+    left_bottom = (y - 30 - 43 - (12 if (order.cs or '').strip() else 0)
+                   - _paragraph_height(order.order_note, 200, normalStyle) - 189 - 10 * bank_lines)
+    right_bottom = y - 199 - 24 * child.count()
+    if min(left_bottom, right_bottom) < 20:
+        pdf_file.showPage()
+        y = y2 = 800
     y -= 30
     pdf_file.setFont("Helvetica-Bold", 8)
     pdf_file.drawString(35, y, 'Syarat & Ketentuan')
@@ -7655,6 +7676,11 @@ def order_invoice(request, _id):
     pdf_file.drawString(35, y - 39, 'Jam Acara')
     pdf_file.drawString(95, y - 39, ':')
     pdf_file.drawString(105, y - 39, _text_or_empty(order.time_arrival))
+    if (order.cs or '').strip():
+        pdf_file.drawString(35, y - 51, 'CS')
+        pdf_file.drawString(95, y - 51, ':')
+        pdf_file.drawString(105, y - 51, order.cs.strip())
+        y -= 12
     pdf_file.drawString(35, y - 51, 'Catatan')
     pdf_file.drawString(95, y - 51, ':')
 
@@ -7959,6 +7985,12 @@ def order_bap(request, _id):
             str_box = f"{pkg.package.box} Box ({pkg.box_type})"
         if row_sides or str_box:
             desc_lines.append(' - '.join(row_sides) + str_box)
+
+        if pkg.rice:
+            desc_lines.append(f"Nasi: {pkg.rice}")
+
+        if pkg.bag:
+            desc_lines.append(f"Kantong: {pkg.bag}")
 
         if pkg.snacks:
             desc_lines.append(f"Snack: {pkg.snacks}")

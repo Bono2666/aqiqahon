@@ -7189,6 +7189,39 @@ def _signature_path(user):
     return path if os.path.exists(path) else None
 
 
+def _child_parent_groups(children):
+    """Kelompokkan anak per pasangan orang tua: [(nomor_anak, ayah, ibu), ...].
+    Anak dengan ayah dan ibu yang sama digabung dalam satu kelompok. Nama yang
+    kosong dianggap sama dengan pasangan yang sudah ada (sering hanya anak
+    pertama yang diisi nama orang tuanya), jadi tidak tampil sebagai "- / -"."""
+    def norm(value):
+        value = _text_or_empty(value).strip()
+        return '' if value in ('', '-') else value
+
+    def fits(known, value):
+        return not known or not value or known.casefold() == value.casefold()
+
+    groups = []  # [nomor_anak, ayah, ibu]
+    blank = []
+    for idx, c in enumerate(children, 1):
+        father, mother = norm(c.child_father), norm(c.child_mother)
+        if not father and not mother:
+            blank.append(idx)
+            continue
+        for g in groups:
+            if fits(g[1], father) and fits(g[2], mother):
+                g[0].append(idx)
+                g[1] = g[1] or father
+                g[2] = g[2] or mother
+                break
+        else:
+            groups.append([[idx], father, mother])
+    if not groups:
+        return [(list(range(1, len(children) + 1)), '-', '-')]
+    groups[0][0] = sorted(groups[0][0] + blank)
+    return [(nums, father or '-', mother or '-') for nums, father, mother in groups]
+
+
 def _invoice_signer(region):
     """Penanda tangan invoice: kepala cabang (manager cabang) jika tanda tangannya
     sudah diunggah; jika belum, GM seperti sebelumnya."""
@@ -7655,7 +7688,9 @@ def order_invoice(request, _id):
     bank_lines = len(_text_or_empty(region.bank_account).split('\n')) if region.bank_account else 0
     left_bottom = (y - 30 - 43 - (12 if (order.cs or '').strip() else 0)
                    - _paragraph_height(order.order_note, 200, normalStyle) - 189 - 10 * bank_lines)
-    right_bottom = y - 199 - 24 * child.count()
+    children = list(child)
+    parent_groups = _child_parent_groups(children)
+    right_bottom = y - 199 - 24 * len(children) - 24 * (len(parent_groups) - 1)
     if min(left_bottom, right_bottom) < 20:
         pdf_file.showPage()
         y = y2 = 800
@@ -7714,11 +7749,23 @@ def order_invoice(request, _id):
     pdf_file.setFont("Helvetica-Bold", 8)
     pdf_file.drawString(text_x, y2, 'Anak dari')
     pdf_file.setFont("Helvetica", 8)
-    y2 -= 15
-    pdf_file.drawString(
-        text_x, y2, child[0].child_father)
-    y2 -= 12
-    pdf_file.drawString(text_x, y2, child[0].child_mother)
+    if len(parent_groups) == 1:
+        # Semua anak punya orang tua yang sama: tampilan seperti sebelumnya.
+        _, father, mother = parent_groups[0]
+        y2 -= 15
+        pdf_file.drawString(text_x, y2, father)
+        y2 -= 12
+        pdf_file.drawString(text_x, y2, mother)
+    else:
+        # Orang tua berbeda: tiap pasangan diberi nomor anak yang bersangkutan.
+        for g_idx, (nums, father, mother) in enumerate(parent_groups):
+            y2 -= 15 if g_idx == 0 else 12
+            label = ', '.join(str(n) for n in nums) + '.'
+            pdf_file.drawString(text_x, y2, label)
+            name_x = text_x + max(10, pdf_file.stringWidth(label, "Helvetica", 8) + 3)
+            pdf_file.drawString(name_x, y2, father)
+            y2 -= 12
+            pdf_file.drawString(name_x, y2, mother)
 
     # Place this block two lines below the wrapped order note so it follows
     # note height dynamically instead of using a fixed offset.

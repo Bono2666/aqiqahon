@@ -7205,7 +7205,7 @@ def _invoice_signer(region):
 @role_required(allowed_roles='ORDER')
 def order_invoice(request, _id):
     order = Order.objects.get(order_id=_id)
-    child = OrderChild.objects.filter(order_id=_id)
+    child = OrderChild.objects.filter(order_id=_id).order_by('pk')
     package = OrderPackage.objects.filter(order_id=_id)
     region = AreaSales.objects.get(area_id=order.regional_id)
 
@@ -7789,7 +7789,7 @@ def order_invoice(request, _id):
 @role_required(allowed_roles='ORDER')
 def order_bap(request, _id):
     order = Order.objects.get(order_id=_id)
-    child = OrderChild.objects.filter(order_id=_id)
+    child = OrderChild.objects.filter(order_id=_id).order_by('pk')
     package = OrderPackage.objects.filter(order_id=_id)
     bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -7837,12 +7837,15 @@ def order_bap(request, _id):
 
     y -= 50
     y2 = y
-    pdf_file.setFont("Helvetica", 8)
-    pdf_file.drawString(35, y, 'Nama Shahibul Aqiqah (1)')
-    pdf_file.drawString(135, y, ':')
-    pdf_file.setFont("Helvetica-Bold", 8)
-    pdf_file.drawString(145, y, child[0].child_name)
-    y -= 12
+    # Semua anak yang diaqiqah ditampilkan, satu baris per anak.
+    child_names = [_text_or_empty(c.child_name).strip() for c in child] or ['-']
+    for idx, child_name in enumerate(child_names, 1):
+        pdf_file.setFont("Helvetica", 8)
+        pdf_file.drawString(35, y, f'Nama Shahibul Aqiqah ({idx})')
+        pdf_file.drawString(135, y, ':')
+        pdf_file.setFont("Helvetica-Bold", 8)
+        pdf_file.drawString(145, y, child_name)
+        y -= 12
     pdf_file.setFont("Helvetica", 8)
     pdf_file.drawString(35, y, 'Nama Pemesan')
     pdf_file.drawString(135, y, ':')

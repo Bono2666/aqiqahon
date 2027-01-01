@@ -204,3 +204,35 @@ TINYMCE_DEFAULT_CONFIG = {
     "statusbar": False,
     "width": "75%",
 }
+
+# Catat setiap error 500 beserta traceback lengkapnya ke logs/django-error.log
+# (di luar folder publik), supaya penyebabnya bisa dilacak.
+ERROR_LOG_DIR = os.path.join(BASE_DIR, 'logs')
+os.makedirs(ERROR_LOG_DIR, exist_ok=True)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '%(asctime)s %(levelname)s %(name)s pid=%(process)d %(message)s',
+        },
+    },
+    'handlers': {
+        'error_file': {
+            'level': 'ERROR',
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': os.path.join(ERROR_LOG_DIR, 'django-error.log'),
+            'maxBytes': 5 * 1024 * 1024,
+            'backupCount': 5,
+            'encoding': 'utf-8',
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': ['error_file'],
+            'level': 'ERROR',
+            'propagate': True,
+        },
+    },
+}

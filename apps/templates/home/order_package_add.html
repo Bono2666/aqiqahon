@@ -543,5 +543,53 @@
             }
         });
     });
+
+    // Cegah kiriman ganda (tombol diklik berkali-kali): setelah form dikirim,
+    // semua tombol simpan dinonaktifkan sampai halaman berikutnya terbuka.
+    (function () {
+        if (!form) return;
+        let sending = false;
+        const buttons = function () {
+            return document.querySelectorAll('#form-add button[type="submit"], #add, #save-addon, #save-souvenir');
+        };
+        function lock() {
+            sending = true;
+            buttons().forEach(function (b) {
+                b.dataset.wasDisabled = b.classList.contains('disabled') ? '1' : '';
+                b.dataset.label = b.innerHTML;
+                b.classList.add('disabled');
+                b.setAttribute('disabled', 'disabled');
+                if (b.type === 'submit') {
+                    b.innerHTML = 'Menyimpan&hellip;';
+                }
+            });
+        }
+        function unlock() {
+            sending = false;
+            buttons().forEach(function (b) {
+                if (b.dataset.label === undefined) return;
+                b.innerHTML = b.dataset.label;
+                b.removeAttribute('disabled');
+                if (!b.dataset.wasDisabled) b.classList.remove('disabled');
+            });
+        }
+        form.addEventListener('submit', function (e) {
+            if (sending) {
+                e.preventDefault();
+                return;
+            }
+            lock();
+        });
+        const nativeSubmit = HTMLFormElement.prototype.submit;
+        form.submit = function () {
+            if (sending) return;
+            lock();
+            nativeSubmit.call(form);
+        };
+        // Kembali dengan tombol Back (halaman dari cache): aktifkan lagi tombolnya.
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) unlock();
+        });
+    })();
 </script>
 {% endblock javascripts %}

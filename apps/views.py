@@ -6348,6 +6348,12 @@ def _validate_child_birth_not_future(value):
     return None
 
 
+# Urutan daftar pesanan: terbaru di atas. Nomor invoice dimulai lagi dari
+# 00001 setiap tahun, jadi tidak bisa diurutkan dari teks nomornya saja
+# (INV-100001/../2027 akan jatuh di bawah INV-112517/../2026).
+ORDER_NEWEST_FIRST = ('-order_date', '-seq_number', '-order_id')
+
+
 def _paginate_queryset(request, queryset, per_page=25, page_param='page'):
     paginator = Paginator(queryset, per_page)
     page_number = request.GET.get(page_param) or 1
@@ -6376,7 +6382,7 @@ def _get_cashin_order_popup_context(request, queryset, page_param='order_page', 
 
     order_page_obj = _paginate_queryset(
         request,
-        queryset.order_by('-order_id'),
+        queryset.order_by(*ORDER_NEWEST_FIRST),
         per_page=per_page,
         page_param=page_param,
     )
@@ -6566,19 +6572,19 @@ def form_index(request):
 @role_required(allowed_roles='ORDER-ARCHIVE')
 def order_archive(request, _branch, _date):
     search_query = _get_search_query(request)
-    all_orders = Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__lt=date.today() - timedelta(days=90)).order_by('-order_id', 'regional').exclude(order_status__in=[
-        'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__lt=date.today() - timedelta(days=90)).order_by('-order_id', 'regional').exclude(order_status__in=['PENDING'])
+    all_orders = Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__lt=date.today() - timedelta(days=90)).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=[
+        'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__lt=date.today() - timedelta(days=90)).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=['PENDING'])
     if _branch == 'all':
         if _date != '0':
             all_orders = all_orders.filter(delivery_date=_date)
         orders = all_orders
     else:
         if _date == '0':
-            orders = Order.objects.filter(regional_id=_branch).order_by('-order_id', 'regional').exclude(order_status__in=[
-                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch).order_by('-order_id', 'regional').exclude(order_status__in=['PENDING'])
+            orders = Order.objects.filter(regional_id=_branch).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=[
+                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=['PENDING'])
         else:
-            orders = Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by('-order_id', 'regional').exclude(order_status__in=[
-                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by('-order_id', 'regional').exclude(order_status__in=['PENDING'])
+            orders = Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=[
+                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=['PENDING'])
 
     if search_query:
         orders = orders.filter(
@@ -6621,19 +6627,19 @@ def order_archive(request, _branch, _date):
 @role_required(allowed_roles='ORDER')
 def order_index(request, _branch, _date):
     search_query = _get_search_query(request)
-    all_orders = Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__gte=date.today() - timedelta(days=90)).order_by('-order_id', 'regional').exclude(order_status__in=[
-        'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__gte=date.today() - timedelta(days=90)).order_by('-order_id', 'regional').exclude(order_status__in=['PENDING'])
+    all_orders = Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__gte=date.today() - timedelta(days=90)).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=[
+        'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id__in=AreaUser.objects.filter(user_id=request.user.user_id).values_list('area_id', flat=True), delivery_date__gte=date.today() - timedelta(days=90)).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=['PENDING'])
     if _branch == 'all':
         if _date != '0':
             all_orders = all_orders.filter(delivery_date=_date)
         orders = all_orders
     else:
         if _date == '0':
-            orders = Order.objects.filter(regional_id=_branch, delivery_date__gte=date.today() - timedelta(days=90)).order_by('-order_id', 'regional').exclude(order_status__in=[
-                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch, delivery_date__gte=date.today() - timedelta(days=90)).order_by('-order_id', 'regional').exclude(order_status__in=['PENDING'])
+            orders = Order.objects.filter(regional_id=_branch, delivery_date__gte=date.today() - timedelta(days=90)).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=[
+                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch, delivery_date__gte=date.today() - timedelta(days=90)).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=['PENDING'])
         else:
-            orders = Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by('-order_id', 'regional').exclude(order_status__in=[
-                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by('-order_id', 'regional').exclude(order_status__in=['PENDING'])
+            orders = Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=[
+                'PENDING', 'BATAL']) if request.user.position_id == 'CS' else Order.objects.filter(regional_id=_branch, delivery_date=_date).order_by(*ORDER_NEWEST_FIRST).exclude(order_status__in=['PENDING'])
 
     if search_query:
         orders = orders.filter(

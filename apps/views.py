@@ -9506,6 +9506,7 @@ def _sales_report_build_row(order):
 
     goat_types = {'Betina': [], 'Jantan': []}
     jumlah_kambing = 0
+    jumlah_box = 0
     harga_paket = 0
     biaya_masak = 0
     ada_mentah = False
@@ -9525,6 +9526,8 @@ def _sales_report_build_row(order):
         qty = pkg.quantity or 0
         base = (pkg.unit_price or 0) * qty
         biaya_tambahan += pkg.extra_price or 0
+        # Jumlah box dihitung sama seperti dashboard: box per paket x jumlah paket.
+        jumlah_box += (pkg.box_qty or 0) * qty
 
         category_clean = re.sub(r'\s*\([^)]*\)', '', pkg.category.category_name) if pkg.category else ''
         _add_unique(produk_names, f"{category_clean} - {package.package_name}".strip(' -'))
@@ -9560,6 +9563,9 @@ def _sales_report_build_row(order):
             group['price'] = 0
 
     total_addon = sum((a.total_price or 0) for a in addons)
+    # Ditambah add-on "Tambah Box" (tipe Box Paket), juga seperti dashboard.
+    jumlah_box += sum((a.quantity or 0) for a in addons
+                      if a.equipment and a.equipment.tipe == 'Box Paket')
     potongan = (order.discount or 0) + (order.promo_nominal or 0)
     total_produk = harga_paket + sum(g['total'] for g in produk.values())
     total_biaya = total_produk + biaya_tambahan + total_addon - potongan
@@ -9607,6 +9613,7 @@ def _sales_report_build_row(order):
         'masakan_utama': ', '.join(masakan_utama),
         'masakan_olahan': ', '.join(masakan_olahan),
         'kemasan': ', '.join(kemasan),
+        'jumlah_box': jumlah_box,
         'promo': order.promo or '',
         'promo_nominal': order.promo_nominal or 0,
         'status': order.order_status or '',
@@ -9629,7 +9636,7 @@ def _sales_report_data(areas, first_day, last_day):
         'orderpackage_set__package__goat_type',
         'orderpackage_set__package__goat_type2',
         'orderpackage_set__package__dashboard',
-        'orderpackageaddon_set',
+        'orderpackageaddon_set__equipment',
         'cashin_set',
     ).order_by('delivery_date', 'order_date', 'order_id')
 
@@ -9645,6 +9652,7 @@ def _sales_report_summary(rows):
     return {
         'orders': len(rows),
         'kambing': sum(r['jumlah_kambing'] for r in rows),
+        'box': sum(r['jumlah_box'] for r in rows),
         'biaya_masak': sum(r['biaya_masak'] for r in rows),
         'total_biaya': sum(r['total_biaya'] for r in rows),
         'uang_masuk': sum(r['uang_masuk'] for r in rows),
@@ -9662,7 +9670,7 @@ def sales_report_index(request):
     selected_branches = [b for b in request.GET.getlist('branch') if b and b != 'all']
 
     summaries = []
-    grand = {'orders': 0, 'kambing': 0, 'biaya_masak': 0, 'total_biaya': 0, 'uang_masuk': 0, 'sisa': 0}
+    grand = {'orders': 0, 'kambing': 0, 'box': 0, 'biaya_masak': 0, 'total_biaya': 0, 'uang_masuk': 0, 'sisa': 0}
     for area, rows in _sales_report_data(_sales_report_areas(request), first_day, last_day):
         summary = _sales_report_summary(rows)
         summaries.append({'area': area, **summary})
@@ -9763,6 +9771,7 @@ def sales_report_export_excel(request):
         ('MASAKAN', 'UTAMA', 14, 'masakan_utama', 'text'),
         ('MASAKAN', 'OLAHAN', 14, 'masakan_olahan', 'text'),
         ('KEMASAN', None, 14, 'kemasan', 'text'),
+        ('JUMLAH BOX', None, 10, 'jumlah_box', 'num'),
         ('KET', None, 20, 'promo', 'text'),
         ('HARGA', None, 12, 'promo_nominal', 'num'),
         ('STATUS', None, 11, 'status', 'center'),
